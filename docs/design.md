@@ -133,11 +133,22 @@ PartBreakEvent implements ICancellableEvent {
 
 PartBrokenEvent ...
 
-EntityStateTickEvent { LivingEntity getEntity(); ResourceLocation getState(); int getRemainingTicks(); }
+EntityStateTickEvent { 
+	LivingEntity getEntity(); 
+	ResourceLocation getState(); 
+	int getRemainingTicks();
+}
 
-EntityStateEnteredEvent implements ICancellableEvent { LivingEntity getEntity(); ResourceLocation getState(); int getDurationTicks(); }
+EntityStateEnteredEvent implements ICancellableEvent {
+	LivingEntity getEntity();
+	ResourceLocation getState();
+	int getDurationTicks();
+}
 
-EntityStateExitedEvent { LivingEntity getEntity(); ResourceLocation getState(); }
+EntityStateExitedEvent { 
+	LivingEntity getEntity();
+	ResourceLocation getState();
+}
 ```
 
 ## 实现要点
