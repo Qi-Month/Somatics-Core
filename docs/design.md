@@ -4,16 +4,19 @@
 
 ## 定位
 
-- Forge 1.20.1 库模组, 不依赖 GeckoLib. 模型, 动画与渲染由使用方负责.
+- Forge 1.20.1 库模组; 主创已豁免此前不依赖 GeckoLib 的限制, 允许使用 GeckoLib 编辑动作. 模型, 动画与渲染由使用方负责.
 - 玩法参考怪物猎人: 实体有总血量与若干可破坏部位, 并可同时处于多种状态.
 - 提供五件事: 部位注册, 部位破坏瞬间事件, 部位破坏后事件, 实体状态 tick 事件, 实体状态切换事件.
+- 本库只提供 API 与机制, 不注册具体内容(具体怪物部位定义, 肉质数值, 具体状态等均由使用方注册).
+- 同时提供玩家状态值(耐力, 翔虫等)的注册与管理 API; 具体状态值由使用方注册.
+- 与 MotionValue 的分工见文末跨库衔接.
 
 ## 术语
 
-- 部位: 宿主身上可被命中的一块区域, 有自己的肉质, 耐久与破坏阶段.
+- 部位: 宿主身上可被命中的一块区域, 有自己的按伤害类型索引的肉质, 耐久与破坏阶段.
 - 碰撞箱: 一个 PartEntity 实例, 是命中判定的几何体. 一个部位可对应多个碰撞箱.
 - 阶段: 部位的一段耐久, 带破坏行为, 部位按阶段顺序破坏.
-- 状态: 挂在实体上的计时标签, 同一实体可同时存在多个.
+- 状态: 挂在实体上的计时标签, 同一实体可同时存在多个. 状态类型由使用方通过注册 API 注册, 本库不预注册任何具体状态.
 
 ## 部位系统
 
@@ -21,19 +24,22 @@
 
 - 代码注册, 按 EntityType 登记部位定义.
 - 宿主只限 LivingEntity.
-- 每个部位定义包含: 部位 id, 肉质, 阶段列表, 碰撞箱数量, 位置回调.
+- 每个部位定义包含: 部位 id, 按伤害类型索引的肉质, 阶段列表, 碰撞箱数量, 位置回调.
 - 部位实体覆写 isPickable 返回 true (PartEntity 继承 Entity, 默认返回 false), 失活时返回 false.
 
 ### 肉质
 
-- 肉质取值 1..100, 是伤害的百分比倍率.
-- 部位受到的实际伤害 = 原始伤害 x 肉质 / 100. 100 不减免, 75 造成 75% 伤害.
+- 肉质按伤害类型索引: 每个部位对每种伤害类型各有 1..100 的肉质, 是该类型伤害的百分比倍率.
+- 伤害类型以 Minecraft 原版 DamageType 的标签标识; 肉质表的键是 DamageType 标签(ResourceLocation), 可由使用方扩展. MotionValue 的默认伤害类型标签为 motion_value:slash (斩), motion_value:blunt (打), motion_value:projectile (弹).
+- 命中时从 DamageSource 的 DamageType 所带标签识别本次伤害类型并取对应肉质; 未匹配已知标签或该类型未配置肉质时使用默认肉质(取值见 open-issues.md).
+- 部位受到的实际伤害 = 原始伤害 x 本次伤害类型对应肉质 / 100. 100 不减免, 75 造成 75% 伤害.
+- 本库不内置具体肉质数值; 部位的各类型肉质由使用方在部位定义中提供.
 
 ### 命中结算
 
 1. 伤害落在某个碰撞箱上, 由该碰撞箱所属部位结算.
 2. 同一次伤害对同一部位只结算一次. 同一次伤害指同一 tick 内同一个 DamageSource 实例.
-3. 实际伤害 = 原始伤害 x 肉质 / 100.
+3. 实际伤害 = 原始伤害 x 本次伤害类型对应的肉质 / 100.
 4. 实际伤害从当前阶段的耐久里扣.
 5. 宿主总血扣实际伤害, 走原版伤害流程. 部位破坏瞬间事件被取消也照扣, 且只扣一次.
 6. 当前阶段耐久归零时触发部位破坏瞬间事件, 可取消.
@@ -78,6 +84,7 @@
 
 - 一个实体可同时处于多个状态.
 - 状态由 API 添加与移除, lib 不提供条件系统.
+- 状态类型由使用方通过注册 API 注册; 本库不预注册任何具体状态, 也不内置具体状态的效果.
 - 时长由 lib 计时: 添加时给出 durationTicks, -1 为永久, 倒计时归零自动移除.
 - 对已存在的状态再次添加: 刷新时长, 不重发进入事件.
 
@@ -95,6 +102,22 @@
 - 活跃状态集合与剩余时长同步到客户端.
 - 数据写入宿主 PersistentData, 随存档保存.
 
+### 状态类型注册与扩展 API
+
+- 本库只提供状态系统的注册与管理 API, 不预注册任何具体状态.
+- 使用方通过状态注册 API 登记状态 id, 通过 EntityStateApi 对任意 LivingEntity(玩家与怪物)添加, 移除与查询状态.
+- 具体状态(例如异常状态与特殊硬直)的定义, 触发条件, 时长, 数值与效果由使用方提供; 本库只通过状态注册与状态事件暴露扩展点.
+- 库负责状态计时, 进入/退出/tick 事件, 取消进入, 同步到客户端与写入宿主 PersistentData.
+
+## 玩家状态值
+
+- 玩家状态值是一类可注册的数值型状态, 例如耐力, 翔虫等; 本库不内置任何具体状态值, 具体状态值由使用方注册.
+- 玩家状态值仅指玩家自身的数值型状态, 不包含弹药, 气刃, 属性瓶, 旋律等武器招式资源; 后者归 MotionValue 的武器招式资源 API.
+- 每个状态值有唯一 id; 同一玩家的各状态值独立保存当前值. 数值类型, 初始值, 上限与恢复/消耗规则由使用方的注册定义或 API 调用决定(注册字段见 open-issues.md).
+- 本库提供玩家状态值的注册, 查询, 设置, 增加, 消耗与上限管理 API, 以及变更事件; 玩家状态值作用于玩家.
+- 玩家状态值与活跃状态一样同步到客户端, 并写入玩家 PersistentData 随存档保存.
+- 本库不提供具体状态值的触发条件与效果; 消耗, 恢复与增加由使用方通过 API 调用或注册定义决定.
+
 ## API 草案
 
 类名与签名都是提案, 未定稿.
@@ -102,7 +125,7 @@
 ```java
 BodyPartRegistry.register(EntityType<? extends LivingEntity> type, BodyPartDefinition... parts);
 
-record BodyPartDefinition(ResourceLocation id, int hitzone, List<BreakStage> stages, int boxCount, PartPositioner positioner) {}
+record BodyPartDefinition(ResourceLocation id, Map<ResourceLocation, Integer> hitzones, List<BreakStage> stages, int boxCount, PartPositioner positioner) {}
 
 record BreakStage(float durability, BreakBehavior behavior, @Nullable EntityType<?> severedEntity) {}
 
@@ -113,12 +136,19 @@ interface PartPositioner {
     AABB[] resolve(LivingEntity host, BodyPartEntity part, float partialTick);
 }
 
-EntityStateRegistry.register(ResourceLocation id);
+EntityStateRegistry.register(ResourceLocation id); // 使用方登记状态 id, 具体定义与效果由使用方提供
 
 EntityStateApi.add(LivingEntity entity, ResourceLocation state, int durationTicks); // 返回 boolean
 EntityStateApi.remove(LivingEntity entity, ResourceLocation state);
 EntityStateApi.has(LivingEntity entity, ResourceLocation state);
 EntityStateApi.getRemainingTicks(LivingEntity entity, ResourceLocation state);
+
+PlayerStateValueRegistry.register(ResourceLocation id, PlayerStateValueDefinition definition); // 使用方登记状态值, 本库不预注册
+PlayerStateValueApi.get(Player player, ResourceLocation id);
+PlayerStateValueApi.set(Player player, ResourceLocation id, float value);
+PlayerStateValueApi.add(Player player, ResourceLocation id, float delta);
+PlayerStateValueApi.consume(Player player, ResourceLocation id, float amount); // 消耗, 返回是否成功
+PlayerStateValueApi.getMax(Player player, ResourceLocation id);
 ```
 
 ```java
@@ -157,5 +187,19 @@ EntityStateExitedEvent {
 - 命中入口: 部位实体的 hurt.
 - 结算去重表挂在宿主上, 宿主 tick 结束时清空.
 - 状态计时: mixin 挂在 LivingEntity.tick.
+- 状态系统: 通用计时与管理实现; 不预注册具体状态.
+- 玩家状态值: 通用注册, 数值存储, 查询与修改, 事件与同步实现; 不预注册具体状态值.
 - 网络同步使用一个 SimpleChannel.
 - 残肢由 lib 生成.
+- 伤害类型识别: 从 DamageSource 的 DamageType 标签读取伤害类型, 按类型索引部位肉质表.
+
+## 跨库衔接: 与 MotionValue
+
+- 分工: MotionValue 为攻击方与动作库, 提供玩家与怪物的攻击行为 API(招式数据, 攻击碰撞与命中检测, 伤害类型, 原始伤害计算, 玩家侧动作状态与特殊判定); 本库为受击方库, 提供实体部位注册, 部位碰撞箱, 按伤害类型索引的肉质, 阶段耐久与破坏, 残肢, 实体状态系统 API(具体状态由使用方注册), 以及玩家状态值的注册与管理 API(耐力, 翔虫等具体状态值由使用方注册).
+- API 原则: 两库均只提供 API 与机制, 不注册具体内容; 具体武器, 招式, 怪物, 怪物攻击, 部位定义, 肉质数值, 状态定义与残肢实体等均由使用方注册.
+- 依赖方向: MotionValue 单向依赖本库; 本库不依赖 MotionValue.
+- 伤害交接: MotionValue 的一次命中对目标造成伤害, 由本库部位碰撞箱的 hurt 接收; MotionValue 计算原始伤害并携带伤害类型, 本库按 DamageType 标签识别伤害类型, 用对应肉质结算, 扣阶段耐久, 宿主总血扣实际伤害走原版伤害流程. 攻击方不绕过部位直接扣宿主总血.
+- 去重: MotionValue 以宿主为粒度, 同一段攻击对同一宿主只命中一个部位; 本库保留同一次伤害(同一 tick 同一个 DamageSource 实例)对同一部位只结算一次.
+- 范围伤害: 范围伤害的部位判定属于 MotionValue 的攻击过程逻辑; MotionValue 对同一宿主同一次 AOE 只选定一个部位, 并把选中的部位碰撞箱作为普通部位命中交给本库 hurt 结算. 本库不选择范围伤害的目标部位, 也不在宿主本体入口做范围伤害分流.
+- 玩家状态值: 耐力, 翔虫等玩家状态值由使用方注册到本库的玩家状态值 API; MotionValue 的招式, 派生条件与闪避通过该 API 读取, 消耗或恢复; 本库不内置具体状态值及其效果. 弹药, 气刃, 属性瓶, 旋律等武器招式资源由 MotionValue 的武器招式资源 API 提供, 不注册为本库的玩家状态值.
+- 网络与事件: 本库的部位, 状态与玩家状态值事件只在服务端触发, 数据由本库 SimpleChannel 同步并写入宿主或玩家 PersistentData; MotionValue 的命中与伤害结算在服务端进行, 客户端只做表现.
