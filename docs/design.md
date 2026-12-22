@@ -10,7 +10,7 @@
 - 本库只提供 API 与机制, 不注册具体内容(具体怪物部位定义, 肉质数值, 具体状态等均由使用方注册).
 - 同时提供玩家状态值(耐力, 翔虫等)的注册与管理 API; 具体状态值由使用方注册.
 - 与 MotionValue 的分工见文末跨库衔接.
-- 受击侧职责(2026-12-21 分工裁定): 对攻击方完成攻击判定并输出攻击力/伤害包之后的内容做受击结算; 包括部位肉质, 防御力, 属性耐性/吸收等受击减伤, 格挡与受击响应, 阶段耐久与总血, 受击硬直, 异常状态与积蓄值, 以及相应数据接口与结果回执. 具体待裁定细则见 open_issues.md 第19-28条.
+- 受击侧职责(2026-12-21 分工裁定, 2026-12-22 补充): 对攻击方完成攻击判定并输出攻击力/伤害包之后的内容做受击结算; 包括部位肉质, 防御力, 属性耐性/吸收等受击减伤, 阶段耐久与总血, 受击硬直, 异常状态与积蓄值, 以及相应数据接口与结果回执. 格挡/防御体系(普通格挡, 精准防御, 自动格挡, 防御性能/防御强化等武器动作与防御判定)归 MotionValue; 弱点特效, 超会心等基于受击位置/肉质的技能判定与加成(技能在玩家身上)也归 MotionValue, 本库只提供肉质只读查询接口. 具体待裁定细则见 open_issues.md 第19-22条.
 - 拆分来源与复用原则(2026-12-21): 本库与 MotionValue 同由 [Dragon-Motion](https://github.com/Rotten-flower/Dragon-Motion) 的 HuntLib 拆分而来; 受击、部位与承伤相关设计优先复用 Dragon-Motion 既有接口与数据模型(Hitzone/HitzoneProvider, PartAnchorProvider, Impact, Combat, HitEvent/HitEventResult, PartBreakEventPre/Post, PartRuleProfile, Ailment/StatusProfile 等), 不重复造轮子; 可复用对照见 [open_issues.md](open_issues.md) 的「Dragon-Motion 复用对照」.
 
 ## 术语
@@ -18,26 +18,34 @@
 - 部位: 宿主身上可被命中的一块区域, 有自己的按伤害类型索引的肉质, 耐久与破坏阶段.
 - 碰撞箱: 一个 PartEntity 实例, 是命中判定的几何体. 一个部位可对应多个碰撞箱.
 - 阶段: 部位的一段耐久, 带破坏行为, 部位按阶段顺序破坏.
+- 部位标签: 挂在部位定义上的使用方标签, 用于操虫棍点灯等按部位区分的机制.
+- 遗体: 怪物死亡后在原地生成的实体, 不保留任何部位数据.
 - 状态: 挂在实体上的计时标签, 同一实体可同时存在多个. 状态类型由使用方通过注册 API 注册, 本库不预注册任何具体状态.
 - 伤害包: 攻击方完成攻击判定后输出的各伤害通道原始数值, 伤害类型标签与攻击侧标志; 是本库受击结算的输入.
-- 受击减伤: 伤害包到达受击方后, 按部位肉质, 防御力, 属性耐性/吸收, 格挡等受击侧规则进行的减免; 其规则细则由使用方注册或使用本库机制, 待裁定项见 open_issues.md.
+- 受击减伤: 伤害包到达受击方后, 按部位肉质, 防御力, 属性耐性/吸收等受击侧规则进行的减免; 其规则细则由使用方注册或使用本库机制, 待裁定项见 open_issues.md.
 
 ## 部位系统
 
 ### 定义与注册
 
 - 代码注册, 按 EntityType 登记部位定义.
+- 部位 id 的作用域为所属 EntityType: 每个 EntityType 内唯一, 不同 EntityType 可各自使用相同的部位 id.
+- 部位限定规则 API (PartRule): 使用方按部位声明参与哪些受击侧机制; 规则支持条件限定(状态/属性异常等), 状态或数值修正不得绕过部位限定, 除非规则显式允许; 可复用部位标签. 例: 常态下只有头部可以积攒眩晕(气绝积蓄), 即使处于雷属性异常状态, 也只有头部可以触发眩晕.
 - 宿主只限 LivingEntity.
-- 每个部位定义包含: 部位 id, 按伤害类型索引的肉质, 阶段列表, 碰撞箱数量, 位置回调.
+- 每个部位定义包含: 部位 id, 按伤害类型索引的肉质, 阶段列表, 碰撞箱数量, 位置回调, 部位标签集合.
+- 部位标签由使用方在注册部位定义时提供, 用于操虫棍点灯等按部位区分的机制; 命中与部位事件可读取命中部位的标签(2026-12-22 裁定).
 - 部位实体覆写 isPickable 返回 true (PartEntity 继承 Entity, 默认返回 false), 失活时返回 false.
 
 ### 肉质
 
 - 肉质按伤害类型索引: 每个部位对每种伤害类型各有 1..100 的肉质, 是该类型伤害的百分比倍率.
 - 伤害类型以 Minecraft 原版 DamageType 的标签标识; 肉质表的键是 DamageType 标签(ResourceLocation), 可由使用方扩展. MotionValue 的默认伤害类型标签为 motion_value:slash (斩), motion_value:blunt (打), motion_value:projectile (弹).
-- 命中时从 DamageSource 的 DamageType 所带标签识别本次伤害类型并取对应肉质; 未匹配已知标签或该类型未配置肉质时使用默认肉质(取值见 open_issues.md).
+- 命中时从 DamageSource 的 DamageType 所带标签识别本次伤害类型并取对应肉质; 未匹配已知标签或该类型未配置肉质时使用默认肉质 100.
 - 部位受到的实际伤害 = 原始伤害 x 本次伤害类型对应肉质 / 100. 100 不减免, 75 造成 75% 伤害.
 - 本库不内置具体肉质数值; 部位的各类型肉质由使用方在部位定义中提供.
+- 物理肉质与属性肉质暂不分开(2026-12-22 裁定): 二者同属按 DamageType 标签索引的部位受击数值表(8 种通道), 由同一套 API 承载; 结算时按通道类型调用不同算法(物理与属性各自的公式见 open_issues.md 第 20, 22 条).
+- 旋律, 爆炸等伤害类型可标记为无视肉质, 通过 DamagePacket 的伤害类型标签与通道标志表达(见受击机制细则).
+- 部位受击数值表统一 API (HitzoneApi): 每部位 8 种按部位索引的百分比数值(物理肉质: 斩/打/弹; 属性吸收: 火/水/雷/冰/龙; 通道可扩展); 提供基础值只读查询与客户端读取; 物理肉质与属性肉质暂不分开, 同一 API 按通道类型调用不同算法; 不含伤口与软化等动态修正.
 
 ### 命中结算
 
@@ -50,13 +58,16 @@
 7. 未取消: 进入下一阶段, 耐久重置为该阶段满值, 触发部位破坏后事件, 不可取消.
 8. 阶段耗尽为完全破坏. 完全破坏后命中照扣总血, 不再有阶段事件.
 9. 瞬间事件被取消时 lib 不改耐久, 由使用方在事件里自行设置. 部位不推进阶段.
+10. 非 MotionValue 来源的范围伤害(如原版爆炸等经 getEntities 扫到宿主本体与部位的情形)由本库受击入口统一按距离优先判定部位(选取距伤害来源最近的部位), 并保证同一次范围伤害对同一宿主只结算一次, 避免宿主本体与部位重复结算(2026-12-22 裁定).
 
 ### 破坏行为
 
 - 每个阶段带一个破坏行为, 取值 BREAK 或 SEVER.
 - BREAK: 部位破坏, 碰撞箱保留, 后续命中照扣总血.
 - SEVER: 部位失活, isPickable 置 false, 近战与投射物都不再命中. 碰撞箱不从 getParts() 里移除, 原因见 forge_multipart.md.
-- SEVER 阶段可在定义里指定残肢实体类型, lib 负责生成残肢. 未指定时由使用方在事件里自行处理.
+- SEVER 阶段可在定义里指定残肢实体类型, lib 负责生成残肢. 残肢在被破坏部位的原位置原地生成(例如被斩击破坏的尾部在尾部原位置生成). 未指定残肢实体类型时由使用方在事件里自行处理; 残肢的动量, 朝向与继承规则见 open_issues.md 第7条.
+- 部位破坏条件与破坏规则 API (PartBreakRule / PartBreakApi): 每阶段可累积破坏的伤害类型标签/攻击类型标签, 破坏积蓄通道或倍率, 破坏免疫, 解锁条件, 阶段耐久与实际伤害及独立破坏积蓄的结算关系; PartBreakApi 提供破坏进度只读查询.
+- 部位破坏报酬以掉落物形式生成(2026-12-22 裁定): PartBreakRewardRegistry 按实体类型/部位/阶段登记掉落物或战利品表, 生成位置偏移与生成方式为掉落物.
 
 ### 多碰撞箱
 
@@ -64,6 +75,10 @@
 - 碰撞箱数量在注册时定死, 运行期只能改位置与尺寸. 原因见 forge_multipart.md.
 - 本 tick 不用的碰撞箱把尺寸缩为 0 并置 isPickable 为 false.
 - 事件里带命中的碰撞箱索引.
+
+### 部位运行期状态控制
+
+- 部位运行期状态控制 API (PartStateApi): 部位/碰撞箱运行期启用隐藏(非 SEVER 的临时不可命中), 可破坏性开关, 阶段推进/回退/修复耐久, 从 SEVER 恢复; 不新建 PartEntity, 只改状态并同步客户端.
 
 ### 位置回调
 
@@ -82,6 +97,13 @@
 - 破坏瞬间事件可取消, 带剩余耐久 setter.
 - 破坏后事件不可取消.
 
+### 死亡与遗体
+
+- 怪物死亡时, lib 清除该怪物的全部部位数据(阶段, 耐久, 破坏状态等, 包括已写入宿主 PersistentData 的部位数据), 然后在死亡位置原地生成一个遗体.
+- 遗体不保留任何部位数据, 不参与部位命中与结算.
+- 玩家右键怪物遗体可抽取战利品, 右键抽取次数受玩家技能影响(2026-12-22 裁定). 遗体实体类型的指定方式与状态数据清理见 open_issues.md 第9条.
+- 剥取 API (CarveApi): 玩家右键怪物遗体抽取战利品; 提供剥取入口, 剥取次数查询与受玩家技能影响的修正扩展点, 产出为掉落物; 具体技能逻辑由使用方/MotionValue 提供.
+
 ## 状态系统
 
 ### 规则
@@ -89,8 +111,9 @@
 - 一个实体可同时处于多个状态.
 - 状态由 API 添加与移除, lib 不提供条件系统.
 - 状态类型由使用方通过注册 API 注册; 本库不预注册任何具体状态, 也不内置具体状态的效果.
-- 时长由 lib 计时: 添加时给出 durationTicks, -1 为永久, 倒计时归零自动移除.
+- 状态注册定义包含默认时长(defaultDurationTicks, -1 为永久). 添加状态时可显式给出 durationTicks 覆盖默认时长; 未显式给出时使用注册的默认时长. 时长由 lib 计时, 倒计时归零自动移除.
 - 对已存在的状态再次添加: 刷新时长, 不重发进入事件.
+- 状态仅注册(2026-12-22 裁定): 状态注册只登记状态 id 与默认时长等基础定义, 不承载激活/退出/tick 回调或其他使用方逻辑; 状态的激活(加入)与退出(移除)由具体事件或 API 调用触发, 或由持续时长归零自动执行; 状态效果由使用方在状态事件中实现.
 
 ### 事件
 
@@ -98,8 +121,9 @@
 - 状态 tick 事件: 每个活跃状态每 tick 触发一次.
 - 状态切换拆成进入事件与退出事件: 进入可取消, 退出不可取消.
 - 进入事件被取消时状态不加入, 不参与 tick, 添加接口返回 false.
+- 进入事件允许修改本次状态的时长; 修改后的时长作为该状态的初始时长参与计时与同步.
 - 取消用于拦截: 例如怪物处于特殊阶段时, 取消进入事件让眩晕, 闪光等状态加不上.
-- 退出事件在时长归零或 API 移除时触发.
+- 退出事件在时长归零或 API 移除时触发, 事件携带退出原因, 供使用方触发特殊事件; 原因至少区分时长归零与 API 移除.
 
 ### 同步与持久化
 
@@ -109,7 +133,7 @@
 ### 状态类型注册与扩展 API
 
 - 本库只提供状态系统的注册与管理 API, 不预注册任何具体状态.
-- 使用方通过状态注册 API 登记状态 id, 通过 EntityStateApi 对任意 LivingEntity(玩家与怪物)添加, 移除与查询状态.
+- 使用方通过状态注册 API 登记状态 id 与定义(至少包含默认时长), 注册仅登记 id 与默认时长等基础定义, 不承载激活/退出回调; 通过 EntityStateApi 对任意 LivingEntity(玩家与怪物)添加, 移除与查询状态. 状态的激活与退出由具体事件或持续时长执行(2026-12-22 裁定).
 - 具体状态(例如异常状态与特殊硬直)的定义, 触发条件, 时长, 数值与效果由使用方提供; 本库只通过状态注册与状态事件暴露扩展点.
 - 库负责状态计时, 进入/退出/tick 事件, 取消进入, 同步到客户端与写入宿主 PersistentData.
 
@@ -117,10 +141,56 @@
 
 - 玩家状态值是一类可注册的数值型状态, 例如耐力, 翔虫等; 本库不内置任何具体状态值, 具体状态值由使用方注册.
 - 玩家状态值仅指玩家自身的数值型状态, 不包含弹药, 气刃, 属性瓶, 旋律等武器招式资源; 后者归 MotionValue 的武器招式资源 API.
-- 每个状态值有唯一 id; 同一玩家的各状态值独立保存当前值. 数值类型, 初始值, 上限与恢复/消耗规则由使用方的注册定义或 API 调用决定(注册字段见 open_issues.md).
+- 每个状态值有唯一 id; 同一玩家的各状态值独立保存当前值. 玩家状态值以整数注册与存储(2026-12-22 裁定). 初始值, 上限与消耗/恢复规则由使用方的注册定义或 API 调用决定(注册字段见 open_issues.md 第14条).
 - 本库提供玩家状态值的注册, 查询, 设置, 增加, 消耗与上限管理 API, 以及变更事件; 玩家状态值作用于玩家.
+- 本库支持临时上限修正(正向与负向均可, 以适配部分效果提高上限、部分异常降低上限), 并提供固定值与百分比修正器接口, 由本库统一结算(2026-12-22 裁定).
+- 玩家状态值的具体实时改变(消耗, 恢复等)仍由 MotionValue 封装, 由使用端在实际改变时填入数值并调用本库 API; 本库不内置具体恢复/消耗公式.
 - 玩家状态值与活跃状态一样同步到客户端, 并写入玩家 PersistentData 随存档保存.
-- 本库不提供具体状态值的触发条件与效果; 消耗, 恢复与增加由使用方通过 API 调用或注册定义决定.
+- 本库不提供具体状态值的触发条件与效果.
+
+## 受击机制细则(2026-12-22 裁定通过)
+
+### 受击入口与伤害包
+- 受击结算入口与伤害包数据 API: DamageResolver(服务端统一入口), DamagePacket(来源, 各通道原始数值与伤害类型标签, 伤害通道标志(含无视肉质/无视防御/固定等), 冲击源参数, 积蓄贡献, 命中上下文), HitContext, 只读 preview; 统一攻击方伤害包, 原版 DamageSource/部位 hurt, 范围伤害与直接伤害的入口及去重键. 伤害类型标签由使用方扩展, 旋律与爆炸等伤害类型可标记为无视肉质.
+- 直接伤害与硬直/积蓄施加: 直接伤害不设单独的 API(2026-12-22 裁定); 环境伤害, 异常持续伤害, 旋律, 爆炸等直接伤害一律通过受击入口按伤害类型判定, 旋律与爆炸等伤害类型可以无视肉质. 非伤害的直接硬直/冲击与积蓄施加仍提供入口(DamageResolver.applyImpact, DamageResolver.applyAccumulation), 返回回执, 服务端权威并带来源标识.
+
+### 异常状态与积蓄值
+- 受击侧维护积蓄槽: 当前值, 阈值, 抗性层数, 到期时间; 未触发时按规则自然衰减; 达到阈值触发异常状态(具体状态由使用方注册), 触发后阈值提高或抗性层数递增.
+- 攻击侧(伤害包/命中)只提供异常, 气绝(眩晕), 减气, 骑乘, 部位破坏的积蓄贡献值; 受击侧负责累积, 衰减, 阈值判定, 抗性增长与触发.
+- 同一次命中先结算独立效果, 再依次尝试晕/麻/眠; 受阻异种控制时保留已有积累.
+- 具体异常状态效果与部位限定规则由使用方注册(部位限定规则见部位系统的定义与注册).
+
+### 通用受击计数器与战斗阶段
+- 通用受击计数器与阈值 API (CombatCounterRegistry / CombatCounterApi): 非异常状态的通用受击计数(实体或部位作用域, 初始/上限, 积累来源规则, 衰减, 阈值表及阈值动作: 触发状态/抛事件/重置/递增抗性), 查询/增加/设置/重置与事件, 同步与持久化; 异常积蓄作为预设或共用数据结构.
+- 怪物战斗阶段查询与修正 API (CombatPhaseApi / EnrageApi): 阶段 id 与进入/退出条件(计数器阈值, 总血阈值, 状态, 手动触发), 当前阶段查询与切换事件, 阶段修正表(伤害/耐性/异常阈值/硬直/速度由使用方注册; 不提供部位肉质动态修正), 对外只读查询.
+
+### 弹刀
+- 由攻击方斩味与受击方肉质比较触发弹刀判定; 弹刀时的伤害减少与硬直结果由本库结算; 弹刀结果回执给攻击方; 心眼等攻击方修正留在 MotionValue.
+
+### 受击硬直, 抗性与霸体/无敌帧
+- 冲击5级(打断/后仰/坐倒/击倒/击飞)的攻击源参数由攻击方输出; 本库执行受击硬直, 硬直位移, 以及气绝/睡眠/麻痹等特殊硬直与异常状态.
+- 咆哮/风压/震击的抗性判定与抗性修正; 霸体等级比较(冲击等级不高于霸体等级时不被该冲击打断, 高于时正常生效); 受身/起身无敌帧等受击响应.
+- 特殊硬直与异常状态接入本库状态系统; 具体状态与数值由使用方注册.
+
+### 受击事件与最终伤害回执
+- 受击接收, 减伤计算前后可取消/可改写事件, 最终伤害, 部位命中与破坏, 弹刀等受击侧结果事件.
+- 受击结果回执 (HitReceipt) 与受击侧事件集 API: HitReceipt 携带通道原始/最终伤害, 实际扣血, 是否被无效化, 命中部位/碰撞箱/部位标签, 阶段变化与破坏, 弹刀等受击侧结果, 硬直等级与状态, 异常/积蓄结果, 表现标志; 受击侧事件类族包含受击接收, 伤害计算前后, 硬直施加, 弹刀, 蓄积阈值, 异常触发, 总血阈值, 残肢生成, 并定义与回执的顺序. 格挡/防御等动作响应不属本库.
+- 受击结果回执同时回传攻击方(最终伤害与受击结果); 受击侧客户端同步走本库 SimpleChannel.
+
+### 肉质只读查询
+- 提供按部位与 DamageType 标签查询受击方肉质的只读接口(由 HitzoneApi 提供); 客户端/服务端读取规则待 open_issues.md 第10条; 弱点特效与超会心等判定归 MotionValue.
+
+### 受击侧数值修正器
+- DefenseModifierApi / DamageTakenModifierApi: 对防御力, 实体级属性耐性, 异常阈值/抗性, 硬直抗性等非部位索引表类的受击侧数值提供固定值/百分比/乘区/覆盖修正; 含作用对象, 来源唯一标识, 优先级与顺序, 叠加/互斥/到期, 统一收集与只读查询生效值.
+
+### 受击结算管线
+- DamageResolutionPipeline: 受击侧阶段化结算顺序(伤害包接收与去重, 防御/耐性/肉质减免, 护盾吸收, 最终伤害保底, 耐久/总血, 硬直, 异常与蓄积, 破坏, 回执); 每阶段可注册处理器与事件; 可取消/可改写; 接收 MotionValue 的受击响应/动作判定结果; 格挡/防御等已归 MotionValue, 见切/GP/精确闪避/相杀等窗口边界以 S7-R 裁定为准.
+
+### 伤害吸收护盾/屏障
+- DamageShieldApi: 实体(可扩展到部位)护盾吸收池, 按通道/来源筛选, 上限与当前值, 吸收顺序与优先级, 来源唯一性与到期, 吸收/耗尽事件, 同步持久化; 在受击结算管线中插入护盾吸收阶段.
+
+### 捕获判定与捕获值
+- CaptureApi: 捕获条件注册(总血比例阈值, 允许的控制状态/陷阱标签, 所需麻醉积蓄), 麻醉积蓄, isCapturable/getCaptureProgress, tryCapture/失败/解除, 捕获事件与回执; 奖励由使用方处理.
 
 ## API 草案
 
@@ -129,7 +199,7 @@
 ```java
 BodyPartRegistry.register(EntityType<? extends LivingEntity> type, BodyPartDefinition... parts);
 
-record BodyPartDefinition(ResourceLocation id, Map<ResourceLocation, Integer> hitzones, List<BreakStage> stages, int boxCount, PartPositioner positioner) {}
+record BodyPartDefinition(ResourceLocation id, Map<ResourceLocation, Integer> hitzones, List<BreakStage> stages, int boxCount, PartPositioner positioner, Set<ResourceLocation> tags) {} // tags: 使用方部位标签
 
 record BreakStage(float durability, BreakBehavior behavior, @Nullable EntityType<?> severedEntity) {}
 
@@ -140,19 +210,29 @@ interface PartPositioner {
     AABB[] resolve(LivingEntity host, BodyPartEntity part, float partialTick);
 }
 
-EntityStateRegistry.register(ResourceLocation id); // 使用方登记状态 id, 具体定义与效果由使用方提供
+record EntityStateDefinition(int defaultDurationTicks) {} // 提案: 状态注册定义, 至少包含默认时长(-1 为永久); 状态仅注册, 不承载回调
 
-EntityStateApi.add(LivingEntity entity, ResourceLocation state, int durationTicks); // 返回 boolean
+EntityStateRegistry.register(ResourceLocation id, EntityStateDefinition definition); // 使用方登记状态 id 与定义
+
+EntityStateApi.add(LivingEntity entity, ResourceLocation state); // 使用注册的默认时长, 返回 boolean
+EntityStateApi.add(LivingEntity entity, ResourceLocation state, int durationTicks); // 显式时长覆盖默认时长, 返回 boolean
 EntityStateApi.remove(LivingEntity entity, ResourceLocation state);
 EntityStateApi.has(LivingEntity entity, ResourceLocation state);
 EntityStateApi.getRemainingTicks(LivingEntity entity, ResourceLocation state);
 
-PlayerStateValueRegistry.register(ResourceLocation id, PlayerStateValueDefinition definition); // 使用方登记状态值, 本库不预注册
-PlayerStateValueApi.get(Player player, ResourceLocation id);
-PlayerStateValueApi.set(Player player, ResourceLocation id, float value);
-PlayerStateValueApi.add(Player player, ResourceLocation id, float delta);
-PlayerStateValueApi.consume(Player player, ResourceLocation id, float amount); // 消耗, 返回是否成功
-PlayerStateValueApi.getMax(Player player, ResourceLocation id);
+PlayerStateValueRegistry.register(ResourceLocation id, PlayerStateValueDefinition definition); // 使用方登记状态值(整数), 本库不预注册
+PlayerStateValueApi.get(Player player, ResourceLocation id); // int
+PlayerStateValueApi.set(Player player, ResourceLocation id, int value);
+PlayerStateValueApi.add(Player player, ResourceLocation id, int delta);
+PlayerStateValueApi.consume(Player player, ResourceLocation id, int amount); // 消耗, 返回是否成功
+PlayerStateValueApi.getMax(Player player, ResourceLocation id); // 生效上限(含临时上限修正), int
+
+// 玩家状态值修正器: 固定值与百分比, 可作用于当前值或上限并支持临时修正; 由本库统一结算
+// 具体实时改变由 MotionValue 封装, 使用端填入实际数值后调用本库 API
+enum StateModifierTarget { CURRENT, MAX }
+enum StateModifierOp { FIXED, PERCENT }
+PlayerStateValueModifierApi.add(Player player, ResourceLocation id, ResourceLocation sourceId, StateModifierTarget target, StateModifierOp op, float value, int durationTicks);
+PlayerStateValueModifierApi.remove(Player player, ResourceLocation id, ResourceLocation sourceId);
 ```
 
 ```java
@@ -177,13 +257,133 @@ EntityStateEnteredEvent implements ICancellableEvent {
 	LivingEntity getEntity();
 	ResourceLocation getState();
 	int getDurationTicks();
+	void setDurationTicks(int durationTicks); // 进入事件允许修改本次状态的时长
 }
 
 EntityStateExitedEvent {
 	LivingEntity getEntity();
 	ResourceLocation getState();
+	StateExitReason getReason();
 }
+
+enum StateExitReason { DURATION_EXPIRED, REMOVED_BY_API } // 提案: 退出原因至少区分时长归零与 API 移除, 可扩展
 ```
+
+#### 部位相关
+
+```java
+// 部位限定规则: 使用方按部位声明参与哪些受击侧机制
+record PartRule(ResourceLocation ruleId, ResourceLocation partId, ResourceLocation mechanismId,
+                Predicate<PartRuleContext> condition, boolean allowBypass) {}
+PartRuleRegistry.register(EntityType<? extends LivingEntity> type, PartRule... rules);
+
+// 部位受击数值表(肉质 + 属性吸收 8 通道): 只读查询
+record HitzoneProfile(Map<ResourceLocation, Integer> channels) {}
+HitzoneApi.getProfile(LivingEntity entity, ResourceLocation partId); // -> HitzoneProfile
+HitzoneApi.getBase(LivingEntity entity, ResourceLocation partId, ResourceLocation channel); // -> int(百分比)
+
+// 部位破坏条件与规则
+record PartBreakRule(Set<ResourceLocation> allowedDamageTags, Set<ResourceLocation> allowedAttackTags,
+                     float buildupMultiplier, boolean immune, Predicate<LivingEntity> unlockCondition) {}
+PartBreakApi.registerRule(EntityType<? extends LivingEntity> type, ResourceLocation partId, int stageIndex, PartBreakRule rule);
+PartBreakApi.getProgress(LivingEntity entity, ResourceLocation partId); // -> float
+
+// 部位破坏报酬(掉落物形式)与运行期状态控制
+PartBreakRewardRegistry.registerDrop(EntityType<? extends LivingEntity> type, ResourceLocation partId, int stageIndex,
+                                     ItemStack drop, Vec3 offset); // 生成位置偏移, 以掉落物实体生成
+PartBreakRewardRegistry.registerLootTable(EntityType<? extends LivingEntity> type, ResourceLocation partId, int stageIndex,
+                                          ResourceLocation lootTableId, Vec3 offset);
+PartStateApi.setEnabled(LivingEntity entity, ResourceLocation partId, boolean enabled);
+PartStateApi.setPickable(LivingEntity entity, ResourceLocation partId, boolean pickable);
+PartStateApi.setBreakable(LivingEntity entity, ResourceLocation partId, boolean breakable);
+PartStateApi.advanceStage(LivingEntity entity, ResourceLocation partId);
+PartStateApi.resetStage(LivingEntity entity, ResourceLocation partId);
+PartStateApi.repairDurability(LivingEntity entity, ResourceLocation partId, float amount);
+PartStateApi.restore(LivingEntity entity, ResourceLocation partId);
+
+// 遗体剥取: 右键怪物遗体抽取战利品, 剥取次数受玩家技能修正
+@FunctionalInterface
+interface CarveCountModifier { int apply(Player player, Entity corpse, int baseCount); }
+CarveApi.getCarveCount(Player player, Entity corpse); // -> int(已含玩家技能修正)
+CarveApi.carve(Player player, Entity corpse); // -> List<ItemStack>; 每次右键抽取一次
+CarveApi.registerCarveCountModifier(ResourceLocation sourceId, CarveCountModifier modifier);
+```
+
+#### 受击入口与伤害包
+
+```java
+enum DamageFlag { IGNORE_HITZONE, IGNORE_DEFENSE, FIXED, PERCENT_MAX_HEALTH }
+enum ImpactLevel { INTERRUPT, STAGGER, SIT_DOWN, KNOCKDOWN, LAUNCH } // 冲击5级
+record DamageChannelEntry(ResourceLocation channelId, float rawDamage, ResourceLocation damageTypeTag,
+                          @Nullable ResourceLocation elementId, Set<DamageFlag> flags) {}
+record ImpactSpec(ImpactLevel level, int staggerTicks, Vec3 knockback) {}
+record HitContext(Vec3 hitPosition, @Nullable Vec3 sourcePosition, float distance, float angle) {}
+record DamagePacket(Entity source, @Nullable Entity attacker, List<DamageChannelEntry> channels,
+                    @Nullable ImpactSpec impact, Map<ResourceLocation, Float> accumulation,
+                    @Nullable HitContext hitContext) {}
+
+// 统一受击入口; 直接伤害(旋律, 爆炸等)不设单独 API, 以伤害类型标签与 DamageFlag 表达
+DamageResolver.resolve(ServerLevel level, DamagePacket packet, LivingEntity target, BodyPartEntity hitPart, int boxIndex); // -> HitReceipt
+DamageResolver.preview(ServerLevel level, DamagePacket packet, LivingEntity target, BodyPartEntity hitPart, int boxIndex); // -> HitReceipt(只读)
+DamageResolver.applyImpact(LivingEntity target, ImpactSpec impact, ResourceLocation sourceId); // -> HitReceipt
+DamageResolver.applyAccumulation(LivingEntity target, ResourceLocation accumulationType, float amount, ResourceLocation sourceId); // -> HitReceipt
+
+record HitReceipt(float finalDamage, float totalHealthDamage, boolean invalidated, @Nullable ResourceLocation partId,
+                  int boxIndex, Set<ResourceLocation> partTags, int stageBefore, int stageAfter, boolean broken,
+                  boolean deflected, @Nullable ImpactLevel staggerLevel, Map<ResourceLocation, Float> accumulations,
+                  Set<ResourceLocation> triggeredStates, Set<ResourceLocation> flags) {}
+```
+
+#### 修正器, 计数器, 战斗阶段, 管线与护盾
+
+```java
+// 受击侧数值修正器
+enum ModifierOperation { FIXED, PERCENT, MULTIPLY, OVERRIDE }
+DefenseModifierApi.add(ResourceLocation sourceId, LivingEntity target, ResourceLocation statKey, ModifierOperation op, float value, int durationTicks);
+DefenseModifierApi.remove(ResourceLocation sourceId, LivingEntity target, ResourceLocation statKey);
+DamageTakenModifierApi.getEffective(LivingEntity target, ResourceLocation key); // -> float
+
+// 通用受击计数器与阈值
+record CombatCounterDefinition(ResourceLocation id, int initialValue, int maxValue, float decayPerTick, List<ThresholdRule> thresholds) {}
+record ThresholdRule(float value, @Nullable ResourceLocation triggerState, @Nullable ResourceLocation eventId, boolean resetOnTrigger, float resistanceStep) {}
+CombatCounterRegistry.register(ResourceLocation id, CombatCounterDefinition definition);
+CombatCounterApi.get(LivingEntity entity, ResourceLocation counterId); // -> float
+CombatCounterApi.add(LivingEntity entity, ResourceLocation counterId, float amount);
+CombatCounterApi.set(LivingEntity entity, ResourceLocation counterId, float value);
+CombatCounterApi.reset(LivingEntity entity, ResourceLocation counterId);
+
+// 怪物战斗阶段(狂暴/疲劳/濒死等)
+record CombatPhaseDefinition(ResourceLocation id, Predicate<LivingEntity> enterCondition, Predicate<LivingEntity> exitCondition,
+                             List<ResourceLocation> modifierKeys) {}
+CombatPhaseApi.register(EntityType<? extends LivingEntity> type, CombatPhaseDefinition definition);
+CombatPhaseApi.getPhase(LivingEntity entity); // -> ResourceLocation
+CombatPhaseApi.isInPhase(LivingEntity entity, ResourceLocation phaseId); // -> boolean
+EnrageApi.enter(LivingEntity entity); // 进入/退出阶段(提案别名)
+EnrageApi.exit(LivingEntity entity);
+
+// 受击结算管线
+enum ResolutionStage { RECEIVE, DEDUPLICATE, DAMAGE_REDUCTION, SHIELD_ABSORB, FINAL_DAMAGE, DURABILITY_HEALTH, STAGGER, ACCUMULATION, PART_BREAK, RECEIPT }
+interface ResolutionHandler { void handle(ResolutionContext context); } // context 含 DamagePacket, 受击者, 当前伤害与回执构建器
+DamageResolutionPipeline.registerHandler(ResolutionStage stage, int priority, ResolutionHandler handler);
+
+// 伤害吸收护盾/屏障
+record ShieldSpec(ResourceLocation sourceId, float capacity, int durationTicks, Set<ResourceLocation> allowedChannels, float priority) {}
+DamageShieldApi.addShield(LivingEntity target, ShieldSpec spec);
+DamageShieldApi.removeShield(LivingEntity target, ResourceLocation sourceId);
+DamageShieldApi.getShields(LivingEntity target); // -> List<ShieldState>
+DamageShieldApi.getRemaining(LivingEntity target, ResourceLocation sourceId); // -> float
+```
+
+#### 捕获
+
+```java
+record CaptureRule(float healthRatioThreshold, Set<ResourceLocation> allowedStateTags, float requiredAnesthesia, ResourceLocation anesthesiaCounterId) {}
+CaptureApi.registerRule(EntityType<? extends LivingEntity> type, CaptureRule rule);
+CaptureApi.isCapturable(LivingEntity entity); // -> boolean
+CaptureApi.getCaptureProgress(LivingEntity entity); // -> float
+CaptureApi.tryCapture(LivingEntity entity, @Nullable Player source); // -> boolean
+```
+
 
 ## 实现要点
 
@@ -194,18 +394,20 @@ EntityStateExitedEvent {
 - 状态系统: 通用计时与管理实现; 不预注册具体状态.
 - 玩家状态值: 通用注册, 数值存储, 查询与修改, 事件与同步实现; 不预注册具体状态值.
 - 网络同步使用一个 SimpleChannel.
-- 残肢由 lib 生成.
+- 残肢由 lib 在其被破坏部位的原位置生成.
+- 怪物死亡: 清除全部部位数据, 在死亡位置原地生成遗体, 遗体不保留任何部位数据.
 - 伤害类型识别: 从 DamageSource 的 DamageType 标签读取伤害类型, 按类型索引部位肉质表.
 
 ## 跨库衔接
 
-- 分工: MotionValue 为攻击方与动作库, 负责从输入到攻击判定完成并输出攻击力/伤害包的全部内容(招式数据, 攻击碰撞与命中检测, 伤害类型, 攻击侧伤害计算与攻击修正, 玩家侧动作状态与特殊判定); 本库为受击方库, 负责伤害包送达受击方之后的全部受击结算: 部位注册, 部位碰撞箱, 按伤害类型索引的肉质, 防御力, 属性耐性/吸收等受击减伤, 格挡与受击响应, 阶段耐久与破坏, 总血扣减, 受击硬直, 残肢, 实体状态系统 API(具体状态由使用方注册), 异常状态与积蓄值, 以及玩家状态值的注册与管理 API(耐力, 翔虫等具体状态值由使用方注册). 定界标准: 攻击判定完成并输出攻击力/伤害包为界, 此前归 MotionValue, 此后归本库.
+- 分工: MotionValue 为攻击方与动作库, 负责从输入到攻击判定完成并输出攻击力/伤害包的全部内容(招式数据, 攻击碰撞与命中检测, 伤害类型, 攻击侧伤害计算与攻击修正, 玩家侧动作状态与特殊判定, 武器格挡/防御体系, 弱点特效与超会心等攻击侧判定); 本库为受击方库, 负责伤害包送达受击方之后的全部受击结算: 部位注册, 部位碰撞箱, 按伤害类型索引的肉质, 防御力, 属性耐性/吸收等受击减伤, 阶段耐久与破坏, 总血扣减, 受击硬直, 残肢, 实体状态系统 API(具体状态由使用方注册), 异常状态与积蓄值, 以及玩家状态值的注册与管理 API(耐力, 翔虫等具体状态值由使用方注册). 定界标准: 攻击判定完成并输出攻击力/伤害包为界, 此前归 MotionValue, 此后归本库. 2026-12-22 分工裁定: 格挡/防御体系属武器动作, 归 MotionValue; 弱点特效, 超会心等受击位置/肉质判定属攻击侧技能判定, 也归 MotionValue.
 - API 原则: 两库均只提供 API 与机制, 不注册具体内容; 具体武器, 招式, 怪物, 怪物攻击, 部位定义, 肉质数值, 状态定义与残肢实体等均由使用方注册.
 - 依赖方向: MotionValue 单向依赖本库; 本库不依赖 MotionValue.
 - 伤害交接: MotionValue 的一次命中对目标输出伤害包(各通道原始伤害与伤害类型标签及攻击侧标志), 由本库受击入口接收; 本库按 DamageType 标签识别伤害类型, 用对应肉质并叠加防御力, 属性耐性/吸收等受击减伤后得到实际伤害, 扣阶段耐久, 宿主总血扣实际伤害走原版伤害流程, 并把最终伤害与受击结果回执给 MotionValue; 攻击方不绕过部位直接扣宿主总血.
-- 受击减伤: 肉质, 防御力, 属性耐性/吸收, 格挡与受击响应, 异常与积蓄值等均属本库; MotionValue 只输出攻击侧原始伤害与伤害通道标志, 不结算任何受击方减伤. 肉质与承伤数据接口的迁移条目见 open_issues.md 第19-28条.
+- 受击减伤: 肉质, 防御力, 属性耐性/吸收, 异常与积蓄值等均属本库; MotionValue 只输出攻击侧原始伤害与伤害通道标志, 不结算任何受击方减伤. 格挡/防御体系不属本库, 归 MotionValue. 肉质与承伤数据接口的迁移条目见 open_issues.md 第19-22条.
+- 格挡/防御与弱点技能(2026-12-22 分工裁定): 格挡/防御体系(普通格挡, 精准防御, 自动格挡, 防御性能/防御强化, 格挡耐力消耗, 削血, 格挡击退, 无法格挡攻击, 防御动作的判定窗口与响应规则)是武器动作, 归 MotionValue; 弱点特效, 超会心等技能判定依赖受击位置/肉质, 但技能在玩家身上, 属攻击侧界限判定, 也归 MotionValue. 本库只提供部位肉质只读查询接口供其读取.
 - 事件顺序: MotionValue 命中检测 -> 输出伤害包 -> 本库受击接收, 去重与受击减伤结算 -> 本库扣耐久/总血并抛出受击侧事件 -> 结果回执 MotionValue 用于命中后事件与表现.
 - 去重: MotionValue 以宿主为粒度, 同一段攻击对同一宿主只命中一个部位; 本库保留同一次伤害(同一 tick 同一个 DamageSource 实例)对同一部位只结算一次.
-- 范围伤害: 范围伤害的部位判定属于 MotionValue 的攻击过程逻辑; MotionValue 对同一宿主同一次 AOE 只选定一个部位, 并把选中的部位碰撞箱作为普通部位命中交给本库 hurt 结算. 本库不选择范围伤害的目标部位, 也不在宿主本体入口做范围伤害分流.
-- 玩家状态值: 耐力, 翔虫等玩家状态值由使用方注册到本库的玩家状态值 API; MotionValue 的招式, 派生条件与闪避通过该 API 读取, 消耗或恢复; 本库不内置具体状态值及其效果. 弹药, 气刃, 属性瓶, 旋律等武器招式资源由 MotionValue 的武器招式资源 API 提供, 不注册为本库的玩家状态值.
+- 范围伤害: MotionValue 来源的范围伤害, 部位判定属于 MotionValue 的攻击过程逻辑; MotionValue 对同一宿主同一次 AOE 只选定一个部位, 并把选中的部位碰撞箱作为普通部位命中交给本库 hurt 结算. 非 MotionValue 来源的范围伤害(如原版爆炸等)由本库受击入口统一按距离优先判定部位并避免重复结算(2026-12-22 裁定, 见部位系统/命中结算).
+- 玩家状态值: 耐力, 翔虫等玩家状态值以整数注册到本库的玩家状态值 API; MotionValue 的招式, 派生条件与闪避通过该 API 读取, 消耗或恢复; 本库提供固定值与百分比修正器(含临时上限修正)并统一结算, 具体实时改变由 MotionValue 封装, 使用端填入实际数值; 本库不内置具体状态值及其效果(2026-12-22 裁定). 弹药, 气刃, 属性瓶, 旋律等武器招式资源由 MotionValue 的武器招式资源 API 提供, 不注册为本库的玩家状态值.
 - 网络与事件: 本库的部位, 状态与玩家状态值事件只在服务端触发, 数据由本库 SimpleChannel 同步并写入宿主或玩家 PersistentData; MotionValue 的命中与伤害结算在服务端进行, 客户端只做表现.
