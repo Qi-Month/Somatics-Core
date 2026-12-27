@@ -85,6 +85,18 @@ dependencies {
 	annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 
+tasks.register('registryCheck', JavaExec) {
+	group = 'verification'
+	description = 'Runs the registration-layer self-checks without starting the game.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'top.matcha.somatics.api.RegistrySelfCheck'
+	// Minecraft 的日志配置会在工作目录下生成 logs/, 放进被忽略的 build/ 以保持仓库干净.
+	workingDir = layout.buildDirectory.dir('registry-check').get().asFile
+	doFirst {
+		workingDir.mkdirs()
+	}
+}
+
 tasks.named('processResources', ProcessResources).configure {
 	var replaceProperties = [
 			minecraft_version      : minecraft_version,

@@ -12,7 +12,7 @@
 
 - ServerLevel 的 part 表 f_143247_ (Int2ObjectMap<PartEntity<?>>) 在实体开始被跟踪时填充: isMultipartEntity() 为真就遍历 getParts(), 按 part.getId() 入表; 结束跟踪时移除.
 - getPartEntities() 返回这张表的全部值.
-- ServerLevel.getEntity(int) 先查实体表, 查不到再查 part 表, 按 id 能取到部位实体.
+- ServerLevel.getEntity(int) 只查实体表; 按 id 取部位实体应使用 ServerLevel.getEntityOrPart(int) (先查实体表, 查不到再查 part 表). 2026-12-27 按映射后的 47.4.20 源码与运行期探针复核.
 - 服务端 tick 循环跳过 PartEntity, 部位实体不被 tick.
 - Level.getEntities 的两个重载在返回前追加部位: 遍历 getPartEntities(), 取 AABB 相交且通过谓词的 part 加入结果. 原版对末影龙的单独处理被禁用.
 - 因此命中查询与射线拾取 (ProjectileUtil.getEntityHitResult 等) 也会返回部位实体.
