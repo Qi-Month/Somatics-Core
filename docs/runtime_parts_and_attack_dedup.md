@@ -197,10 +197,9 @@ AttackSegmentRuntime {
 - **时间与位置可行性**：
   - 建议服务端在**所有实体 tick 之后**（例如 `ServerTickEvent.End` 或服务器攻击处理阶段末尾）执行攻击命中检测，这样 Somatics-Core 在受击方 `LivingEntity.tick` TAIL 刚刷新的部位包围盒已是本 tick 最新值；若攻击在攻击者实体 tick 内扫描，受击方尚未 tick 时会读到上一 tick 位置，因此应尽量集中到 tick 末，或对快速移动攻击使用从上一 tick 到当前 tick 的扫掠体积以补偿。Somatics-Core 当前每次位置回调只提供当 tick 的包围盒离散快照（`partialTick=1.0F`），不提供扫掠体；攻击侧应自行用自身碰撞箱的上一帧/当前帧做扫掠，受击方则接受一个 tick 的位置精度。
   - 客户端不参与去重与格挡成功判定；服务端权威，结果通过既有表现事件同步。
-- **需要的 Mutation 接口（概念草案，未写入 MotionValue）**：
-  - 在攻击段管理器/动作运行时提供 `AttackSegmentHandle beginNextSegment(attacker, moveInstance, segmentIndex)`、`void endSegment(handle)`、`boolean isTargetBlocked(handle, LivingEntity target)`、`void markBlocked(handle, LivingEntity target)`；
-  - 在攻击命中检测结果处由格挡/反应结算层回调 `markBlocked`（或由检测器直接读取 GuardOutcome 后标记），在生成伤害包前查询 `isTargetBlocked`；
-  - 测试/调试只读接口：`getBlockedTargets(handle)`、`getSegmentToken(handle)`。
+- **接口落地（2026-12-27）**：方案已写入 MotionValue 的 docs/design.md「攻击段与格挡后目标去重」并同步 open_issues.md；核心已实现为 `dev.celestiacraft.motion_value.api.attack.AttackSegmentRuntime` 与 `AttackSegmentHandle`：`beginNextSegment(segmentIndex)`、`endSegment(handle)`、`isActive`、`isTargetBlocked`、`isTargetResolved`、`markTargetBlocked`、`markTargetResolved`、`getBlockedTargets`、`getResolvedTargets`、`getSegmentToken`、`getActiveSegment`；攻击者与目标以 UUID 标识，招式实例以 Object 透传。
+  - 攻击命中检测在生成伤害包前查询 `isTargetBlocked` / `isTargetResolved`，命中被过滤则直接跳过。
+  - 格挡结算层仅在成功格挡时调用 `markTargetBlocked`（具体哪些结果算成功格挡见 MotionValue open_issues.md）。
 - **边界情况**：
   - 多个攻击者/多个同时招式：各自段句柄独立，互不影响；
   - 同一玩家对象跨段：新段集合为空，可以再次格挡/被命中；
@@ -208,21 +207,41 @@ AttackSegmentRuntime {
   - 投射物/持续光束：如果把投射物视为独立段，其整个生命周期内命中格挡后不再判定同一玩家；若需多次判定，必须按“每一段判定”创建新段令牌；溅射/爆炸若属同一次攻击的同一段，同样共享集合；
   - 目标引用失效/离线：按 UUID 集合惰性跳过，段结束时随段丢弃，不长期持有实体引用。
 
-### 实施建议与顺序（后续轮次）
+### 实施状态与后续接入顺序
 
-MotionValue 当前仅有主类与设计文档，尚无攻击碰撞/动作实例运行时代码。建议不要在本库或 MotionValue 先落一个孤立的全局去重器，而是随 MotionValue 的攻击段运行时一并实现：
+MotionValue 目前仍无攻击碰撞/动作实例运行时代码；其 design.md / open_issues.md 已登记本条，纯 Java 核心 `AttackSegmentRuntime` / `AttackSegmentHandle` 已按用户确认的包 `dev.celestiacraft.motion_value.api.attack` 实现，并通过 78 项 JDK 17 离线 javac 自检（覆盖移动碰撞箱反复扫描、已格挡/已解析目标过滤、下一段重置、多攻击者隔离、过期句柄拒写、集合快照不可变）。尚未接入实际 Minecraft 命中检测与格挡结算：
 
-1. 在 MotionValue 的 `design.md` / `open_issues.md` 中登记“攻击段实例 = 一个攻击运行时内可独立重置的判定段；段内已格挡玩家集合；新段重置”的条款，并明确多段 AOE/持续光束的段划分由使用方招式数据声明；
-2. 先实现不依赖 Minecraft 的 `AttackSegmentRuntime`（令牌、blockedTargets、resolvedTargets 与纯 Java 自检：移动碰撞箱扫描、目标往返进入、多个碰撞箱共享、下一段重置、多攻击者隔离）；
-3. 在 MotionValue 攻击碰撞检测（服务端，建议 tick 末）中接入该句柄；候选过滤先于格挡/特殊判定与伤害包生成；
-4. 将 MotionValue 格挡结算层的成功格挡结果（GuardOutcome 等）回调到 `markBlocked`，并把“成功格挡不发伤害包”固定为契约；
-5. 补充 GameTest/运行期探针与性能检查（每候选 O(1) UUID 查找；每段集合大小等于本段已成功格挡过的目标数）。
+1. 在 MotionValue 攻击碰撞检测（服务端，建议 tick 末）中通过 `beginNextSegment(segmentIndex)` 获取段句柄；同一段的多个判定碰撞箱与跨 tick 扫描复用同一句柄；候选过滤先于格挡/特殊判定与伤害包生成；
+2. 格挡结算层把成功格挡结果（GuardOutcome 等，具体分类待裁定）回调到 `markTargetBlocked`，普通命中回调 `markTargetResolved`，普通命中不再调用 `markTargetBlocked`，并把“成功格挡不发伤害包”固定为契约；
+3. 招式结束或取消时调用 `endSegment(handle)`；补充 GameTest/运行期探针与性能检查（每候选 O(1) UUID 查找；每段集合大小等于本段已成功格挡/解析过的目标数）。
 
 **总结**：该规则与移动判定位置兼容，不依赖“目标停留在碰撞箱内”或“碰撞箱静止”；关键是去重键必须是**攻击段实例 + 目标 UUID**，并由 MotionValue 的攻击命中检测持有生命周期。Somatics-Core 本轮完成的部位实体、状态与位置刷新已经为攻击侧提供受击方的最新部位数据；格挡后的再判定过滤应留在 MotionValue 实现。
 
-## 十、后续待办
+## 十、PartStateApi 手动部位控制（2026-12-27 补全）
 
-- PartStateApi 手动控制（setEnabled/setPickable/setBreakable/advanceStage/resetStage/repairDurability/restore）及对应语义裁定。
+`top.matcha.somatics.api.parts.PartStateApi` 已按设计稿签名实现：`setEnabled`、`setPickable`、`setBreakable`、`advanceStage`、`resetStage`、`repairDurability`、`restore`，委托给 `PartAttachment` 的对应方法。具体语义：
+
+| 方法 | 语义 |
+| --- | --- |
+| setEnabled(false/true) | 写 `PartState.enabled`；每次调用立即重新执行位置刷新：false 时该部位全部碰撞箱立即收缩失活、不再刷新位置且不可命中；true 时宿主存活且未 severed 则重新调用位置回调并恢复碰撞箱。 |
+| setPickable(false/true) | 只写 `PartState.pickable`，不改变启用、阶段、耐久与碰撞箱位置；false 时 `isBoxPickable` 为 false，碰撞箱与命中入口拒绝。 |
+| setBreakable(false/true) | 写 `PartState.breakable`；false 时 `canTakeStageDamage()` 为 false，命中仍通过受击入口按肉质计算并调用一次 `host.hurt` 扣总血，但不扣阶段耐久、不触发 PartBreakEvent/PartBrokenEvent；恢复 true 后原有耐久与阶段继续生效。`PartSnapshot` 增加 `breakable` 字段。 |
+| advanceStage | 直接调用 `PartState.completeCurrentStage()` 推进一个阶段（下一阶段满耐久；最后阶段或 SEVER 阶段进入完全破坏；SEVER 立即停用碰撞箱）。不触发破坏事件、不受 breakable 开关限制；无阶段或已破坏时无操作。 |
+| resetStage | 回到第 0 阶段与首阶段满耐久，清除 broken/severed；保留 enabled/pickable/breakable 三项开关；重新执行位置刷新（原 severed 部位在 enabled 为 true 时重新激活碰撞箱并恢复命中）。 |
+| repairDurability(amount) | 仅当前为未破坏、未失活的阶段部位生效；amount 必须有限且 >= 0（否则抛 IllegalArgumentException），结果夹到当前阶段满值；amount 为 0、不可破坏或已完全破坏/失活时无操作。 |
+| restore | 等同 `PartState.reset()` 的完整恢复：阶段回到第 0 阶段满耐久、解除 broken/severed、enabled/pickable/breakable 全部恢复 true，并重新执行位置刷新；宿主死亡/移除状态下仍不会变为可命中。 |
+
+公共约定：
+
+- 所有方法服务端权威：客户端调用直接无操作；实体未挂载部位或 partId 未注册时无操作；entity/partId 为 null 抛 NullPointerException。
+- 每次有效变更调用 `saveAndSync()`：写回 PersistentData 并广播完整状态快照。状态标签（版本仍为 1）为每个部位新增布尔键 `enabled`、`pickable`、`breakable`；旧标签缺键时按 true 读取。三项开关与阶段/耐久/severed 一起持久化；死亡清理与 restore 恢复默认 true。
+- `PartState` 新增字段 `breakable`、`resetStage()`、`setEnabled/setPickable/setBreakable/applyControls`；`reset()` 恢复三项开关为 true 并调用 `resetStage()`；`load(...)` 将三项开关置 true 后由快照的 `applyControls` 覆写。`canTakeStageDamage()` 增加 `breakable` 条件。
+- 新增离线自检（PartStateChecks 共 79 项）覆盖三项开关默认值/切换、breakable 与 enabled 对阶段伤害的门控、pickable 只影响命中不影响阶段伤害、resetStage 保留开关并可从 SEVER 恢复、reset/load 对开关的恢复，以及 applyControls 写入。
+- 运行期验证（临时探针，验证后已删除）：在真实 Forge 服务端 ServerStartedEvent 中生成注册了双箱双阶段部位的 Pig，共 51 项检查通过——setBreakable(false) 时阶段耐久不变而宿主照扣血；setEnabled(false) 时碰撞箱零尺寸且拒绝命中，重新启用后双箱恢复；setPickable(false) 时拒绝命中但可恢复；repairDurability 夹到当前阶段满值并拒绝负数/NaN；advanceStage 推进到第二段 BREAK 再进入 SEVER，SEVER 后停用碰撞箱且再次推进无效果；resetStage 回到首段满耐久并保留 pickable=false，恢复 pickable 后可再次命中扣耐久；restore 清空 broken/severed 并恢复三项开关及碰撞箱；PersistentData 中 enabled/pickable/breakable 随变更写回；未知 partId 调用无异常。
+
+## 十一、后续待办
+
+- 完整受击结算管线：DamageResolver/DamagePacket/HitReceipt、防御力/属性耐性/弹刀/硬直/异常积蓄/护盾/捕获等。
 - 完整受击结算管线：DamageResolver/DamagePacket/HitReceipt、防御力/属性耐性/弹刀/硬直/异常积蓄/护盾/捕获等。
 - 遗体实体类型与清理规则（open issue 9）；残肢生成的动量/朝向/继承（open issue 7）；通用实体状态系统。
 - 客户端同步的实机联调（SimpleChannel 收发、重连、重载）、客户端位置回调差异处理（open issue 11）、渲染部分 tick 位置（当前位置回调按 tick 整数时刻）。

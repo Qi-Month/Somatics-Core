@@ -180,6 +180,8 @@ public final class PartAttachment {
                 continue;
             }
             slot.state.load(entry.getInt("stage"), entry.getFloat("durability"), entry.getBoolean("severed"));
+            slot.state.applyControls(readBooleanControl(entry, "enabled"), readBooleanControl(entry, "pickable"),
+                    readBooleanControl(entry, "breakable"));
         }
     }
 
@@ -196,6 +198,9 @@ public final class PartAttachment {
             entry.putInt("stage", slot.state.stageIndex());
             entry.putFloat("durability", slot.state.durability());
             entry.putBoolean("severed", slot.state.severed());
+            entry.putBoolean("enabled", slot.state.enabled());
+            entry.putBoolean("pickable", slot.state.pickable());
+            entry.putBoolean("breakable", slot.state.breakable());
             list.add(entry);
         }
         root.put("parts", list);
@@ -241,6 +246,132 @@ public final class PartAttachment {
             return List.of();
         }
         return List.of(slot.boxes);
+    }
+
+    /**
+     * 手动启用或隐藏部位（仅服务端）；隐藏期间碰撞箱失活且不再刷新位置.
+     */
+    public void setPartEnabled(ResourceLocation partId, boolean enabled) {
+        if (host.level().isClientSide) {
+            return;
+        }
+        Slot slot = slotsById.get(partId);
+        if (slot == null) {
+            return;
+        }
+        slot.state.setEnabled(enabled);
+        refreshPositions();
+        saveAndSync();
+    }
+
+    /**
+     * 手动开关部位是否可被命中（仅服务端）；不改变启用与阶段状态.
+     */
+    public void setPartPickable(ResourceLocation partId, boolean pickable) {
+        if (host.level().isClientSide) {
+            return;
+        }
+        Slot slot = slotsById.get(partId);
+        if (slot == null) {
+            return;
+        }
+        slot.state.setPickable(pickable);
+        saveAndSync();
+    }
+
+    /**
+     * 手动开关部位可破坏性（仅服务端）；关闭后命中只扣宿主总血, 不扣阶段耐久也不触发破坏事件.
+     */
+    public void setPartBreakable(ResourceLocation partId, boolean breakable) {
+        if (host.level().isClientSide) {
+            return;
+        }
+        Slot slot = slotsById.get(partId);
+        if (slot == null) {
+            return;
+        }
+        slot.state.setBreakable(breakable);
+        saveAndSync();
+    }
+
+    /**
+     * 手动推进一个阶段（仅服务端）；不触发破坏事件, 不受 breakable 开关限制, 无阶段或已破坏时无效果.
+     */
+    public void advancePartStage(ResourceLocation partId) {
+        if (host.level().isClientSide) {
+            return;
+        }
+        Slot slot = slotsById.get(partId);
+        if (slot == null) {
+            return;
+        }
+        BreakStage completed = slot.state.completeCurrentStage();
+        if (completed == null) {
+            return;
+        }
+        if (slot.state.severed()) {
+            deactivateSlot(slot);
+        }
+        saveAndSync();
+    }
+
+    /**
+     * 手动把阶段回退到初始阶段并回满耐久（仅服务端）；保留 enabled / pickable / breakable 开关, 解除破坏与失活.
+     */
+    public void resetPartStage(ResourceLocation partId) {
+        if (host.level().isClientSide) {
+            return;
+        }
+        Slot slot = slotsById.get(partId);
+        if (slot == null) {
+            return;
+        }
+        slot.state.resetStage();
+        refreshPositions();
+        saveAndSync();
+    }
+
+    /**
+     * 手动修复当前阶段耐久（仅服务端）；amount 须有限且非负, 结果夹到当前阶段满值, 不可破坏或已破坏时无效果.
+     */
+    public void repairPartDurability(ResourceLocation partId, float amount) {
+        if (host.level().isClientSide) {
+            return;
+        }
+        if (!Float.isFinite(amount) || amount < 0.0F) {
+            throw new IllegalArgumentException("Repair amount must be finite and >= 0, got " + amount);
+        }
+        Slot slot = slotsById.get(partId);
+        if (slot == null) {
+            return;
+        }
+        BreakStage current = slot.state.currentStage();
+        if (current == null || amount == 0.0F) {
+            return;
+        }
+        double target = (double) slot.state.durability() + (double) amount;
+        float repaired = target >= (double) current.durability() ? current.durability() : (float) target;
+        if (repaired == slot.state.durability()) {
+            return;
+        }
+        slot.state.setDurability(repaired);
+        saveAndSync();
+    }
+
+    /**
+     * 手动完整恢复部位到初始状态（仅服务端）；三项开关恢复为 true, 解除破坏与失活并在宿主存活时重新定位.
+     */
+    public void restorePart(ResourceLocation partId) {
+        if (host.level().isClientSide) {
+            return;
+        }
+        Slot slot = slotsById.get(partId);
+        if (slot == null) {
+            return;
+        }
+        slot.state.reset();
+        refreshPositions();
+        saveAndSync();
     }
 
     /**
@@ -378,7 +509,7 @@ public final class PartAttachment {
         boolean pickable = enabled && state.pickable() && isSlotPositioned(slot);
         return new PartSnapshot(slot.definition.id(), state.stageIndex(), state.stageCount(), state.durability(),
                 state.currentStageMaxDurability(), state.durabilityPercent(), state.broken(), state.severed(),
-                enabled, pickable, slot.boxes.length, slot.definition.tags());
+                enabled, pickable, state.breakable(), slot.boxes.length, slot.definition.tags());
     }
 
     private boolean isSlotPositioned(Slot slot) {
@@ -496,6 +627,13 @@ public final class PartAttachment {
         CompoundTag tag = writeStateTag();
         host.getPersistentData().put(PERSISTENT_KEY, tag);
         SomaticsNetwork.sendPartSnapshot(host, tag);
+    }
+
+    private static boolean readBooleanControl(CompoundTag entry, String key) {
+        if (!entry.contains(key, Tag.TAG_BYTE)) {
+            return true;
+        }
+        return entry.getBoolean(key);
     }
 
     private static int hitzoneFor(BodyPartDefinition definition, DamageSource source) {

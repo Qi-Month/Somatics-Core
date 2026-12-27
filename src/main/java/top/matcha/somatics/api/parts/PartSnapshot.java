@@ -19,6 +19,7 @@ import net.minecraft.resources.ResourceLocation;
  * @param severed              是否已失活切断
  * @param enabled              宿主存活且部位启用、未失活
  * @param pickable             当前是否可被命中（含本 tick 碰撞箱有效性）
+ * @param breakable            是否允许阶段耐久扣减与破坏（可破坏性开关）
  * @param boxCount             该部位的碰撞箱数量
  * @param tags                 使用方部位标签（不可变副本）
  */
@@ -33,6 +34,7 @@ public record PartSnapshot(
         boolean severed,
         boolean enabled,
         boolean pickable,
+        boolean breakable,
         int boxCount,
         Set<ResourceLocation> tags) {
 

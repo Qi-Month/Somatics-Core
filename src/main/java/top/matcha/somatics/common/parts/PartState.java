@@ -9,7 +9,7 @@ import top.matcha.somatics.api.parts.BreakStage;
  * 单个部位的运行期状态机（纯 Java, 不依赖 Minecraft 类, 便于离线自检）.
  *
  * <p>状态字段：当前阶段下标 stageIndex（完全破坏或切断时为阶段总数）、当前阶段剩余耐久 durability、
- * 是否完全破坏 broken、是否失活切断 severed, 以及 enabled / pickable 开关（目前仅内部重置, 手动控制 API 留待后续轮次）。
+ * 是否完全破坏 broken、是否失活切断 severed, 以及 enabled / pickable / breakable 开关（可由 PartStateApi 手动控制）.
  * 未配置任何阶段的部位视为不可破坏：broken 恒为 false, durability 恒为 0。</p>
  */
 public final class PartState {
@@ -21,6 +21,7 @@ public final class PartState {
     private boolean severed;
     private boolean enabled = true;
     private boolean pickable = true;
+    private boolean breakable = true;
 
     public PartState(BodyPartDefinition definition) {
         this.definition = Objects.requireNonNull(definition, "definition");
@@ -33,6 +34,14 @@ public final class PartState {
     public void reset() {
         this.enabled = true;
         this.pickable = true;
+        this.breakable = true;
+        resetStage();
+    }
+
+    /**
+     * 仅重置阶段进度与破坏状态, 保留 enabled / pickable / breakable 开关.
+     */
+    public void resetStage() {
         this.broken = false;
         this.severed = false;
         if (definition.stages().isEmpty()) {
@@ -76,11 +85,36 @@ public final class PartState {
         return pickable;
     }
 
+    public boolean breakable() {
+        return breakable;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    public void setPickable(boolean pickable) {
+        this.pickable = pickable;
+    }
+
+    public void setBreakable(boolean breakable) {
+        this.breakable = breakable;
+    }
+
+    /**
+     * 写入三项运行期开关（用于按快照恢复）.
+     */
+    public void applyControls(boolean enabled, boolean pickable, boolean breakable) {
+        this.enabled = enabled;
+        this.pickable = pickable;
+        this.breakable = breakable;
+    }
+
     /**
      * 当前是否存在可扣耐久的阶段（未完全破坏、未切断且有阶段）.
      */
     public boolean canTakeStageDamage() {
-        return enabled && !broken && !severed && stageIndex >= 0 && stageIndex < definition.stages().size();
+        return enabled && breakable && !broken && !severed && stageIndex >= 0 && stageIndex < definition.stages().size();
     }
 
     /**
@@ -166,6 +200,7 @@ public final class PartState {
     public void load(int loadedStageIndex, float loadedDurability, boolean loadedSevered) {
         this.enabled = true;
         this.pickable = true;
+        this.breakable = true;
         int count = definition.stages().size();
         if (count == 0) {
             this.stageIndex = 0;

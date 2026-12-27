@@ -27,6 +27,7 @@ public final class PartStateChecks {
         durabilityWrites(c);
         loadNormalization(c);
         resetRules(c);
+        manualControls(c);
         return c.count();
     }
 
@@ -152,5 +153,50 @@ public final class PartStateChecks {
         c.equal(40.0F, state.durability(), "reset restores first stage durability");
         c.check(!state.broken() && !state.severed(), "reset clears broken/severed");
         c.check(state.enabled() && state.pickable(), "reset restores enabled/pickable");
+    }
+
+    private static void manualControls(CheckSupport c) {
+        BodyPartDefinition def = definition("manual",
+                new BreakStage(40.0F, BreakBehavior.BREAK), new BreakStage(20.0F, BreakBehavior.SEVER));
+        PartState state = new PartState(def);
+        c.check(state.enabled() && state.pickable() && state.breakable(), "manual defaults all true");
+        state.setBreakable(false);
+        c.check(!state.breakable() && !state.canTakeStageDamage(), "breakable false blocks stage damage");
+        state.setEnabled(false);
+        c.check(!state.enabled() && !state.canTakeStageDamage(), "enabled false blocks stage damage");
+        state.setEnabled(true);
+        state.setBreakable(true);
+        c.check(state.canTakeStageDamage(), "re-enabled breakable restores stage damage");
+        state.setPickable(false);
+        c.check(!state.pickable(), "pickable false recorded");
+        c.check(state.canTakeStageDamage(), "pickable flag does not gate stage damage");
+        state.setPickable(true);
+        state.setDurability(12.5F);
+        state.completeCurrentStage();
+        c.equal(1, state.stageIndex(), "manual stage advance moves to stage 1");
+        c.equal(20.0F, state.durability(), "manual stage advance refills new stage");
+        state.setEnabled(false);
+        state.setPickable(false);
+        state.setBreakable(false);
+        state.resetStage();
+        c.equal(0, state.stageIndex(), "resetStage returns to stage 0");
+        c.equal(40.0F, state.durability(), "resetStage refills first stage");
+        c.check(!state.broken() && !state.severed(), "resetStage clears broken and severed");
+        c.check(!state.enabled() && !state.pickable() && !state.breakable(), "resetStage keeps control flags");
+        state.reset();
+        c.check(state.enabled() && state.pickable() && state.breakable(), "reset restores control flags");
+        state.completeCurrentStage();
+        state.completeCurrentStage();
+        c.check(state.broken() && state.severed(), "fixture fully severed");
+        state.resetStage();
+        c.check(!state.broken() && !state.severed(), "resetStage restores from sever");
+        c.equal(40.0F, state.durability(), "resetStage from sever refills durability");
+        state.applyControls(false, false, false);
+        c.check(!state.enabled() && !state.pickable() && !state.breakable(), "applyControls writes all flags");
+        state.load(0, 35.0F, false);
+        c.check(state.enabled() && state.pickable() && state.breakable(), "load resets control flags to true");
+        c.equal(35.0F, state.durability(), "load still restores durability");
+        state.applyControls(true, false, false);
+        c.check(state.enabled() && !state.pickable() && !state.breakable(), "applyControls after load keeps mix");
     }
 }
