@@ -8,28 +8,24 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import top.matcha.somatics.SomaticsCore;
 import top.matcha.somatics.common.parts.PartAttachment;
 import top.matcha.somatics.common.parts.PartAttachments;
 
 /**
  * 客户端部位状态接收器：处理同步包, 实体尚未到达客户端时暂存并在客户端 tick 重试.
  */
+@Mod.EventBusSubscriber(modid = SomaticsCore.MODID, value = Dist.CLIENT)
 public final class ClientPartSync {
 
     private static final Map<Integer, CompoundTag> PENDING = new HashMap<>();
 
     private ClientPartSync() {
-    }
-
-    /**
-     * 在客户端注册 tick 重试与退出登录清理监听.
-     */
-    public static void register() {
-        MinecraftForge.EVENT_BUS.addListener(ClientPartSync::onClientTick);
-        MinecraftForge.EVENT_BUS.addListener(ClientPartSync::onLoggingOut);
     }
 
     /**
@@ -56,7 +52,8 @@ public final class ClientPartSync {
         }
     }
 
-    private static void onClientTick(TickEvent.ClientTickEvent event) {
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || PENDING.isEmpty()) {
             return;
         }
@@ -75,7 +72,8 @@ public final class ClientPartSync {
         }
     }
 
-    private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+    @SubscribeEvent
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         PENDING.clear();
     }
 }

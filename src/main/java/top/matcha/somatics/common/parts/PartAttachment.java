@@ -25,6 +25,8 @@ import top.matcha.somatics.SomaticsCore;
 import top.matcha.somatics.api.parts.BodyPartDefinition;
 import top.matcha.somatics.api.parts.BodyPartRegistry;
 import top.matcha.somatics.api.parts.BreakStage;
+import top.matcha.somatics.api.parts.HitzoneApi;
+import top.matcha.somatics.api.parts.HitzoneProfile;
 import top.matcha.somatics.api.parts.PartBreakEvent;
 import top.matcha.somatics.api.parts.PartBrokenEvent;
 import top.matcha.somatics.api.parts.PartSnapshot;
@@ -459,7 +461,7 @@ public final class PartAttachment {
         }
         settled.add(partId);
 
-        int hitzone = hitzoneFor(part.getDefinition(), source);
+        int hitzone = hitzoneFor(state, source);
         double actualDouble = (double) amount * (double) hitzone / 100.0D;
         float actual = (float) Math.min(actualDouble, Float.MAX_VALUE);
         applyStageDamage(part, state, source, actual);
@@ -636,16 +638,15 @@ public final class PartAttachment {
         return entry.getBoolean(key);
     }
 
-    private static int hitzoneFor(BodyPartDefinition definition, DamageSource source) {
-        if (definition.hitzones().isEmpty()) {
-            return BodyPartDefinition.DEFAULT_HITZONE;
-        }
+    private static int hitzoneFor(PartState state, DamageSource source) {
         Set<ResourceLocation> damageTags = new HashSet<>();
         source.typeHolder().tags().forEach(tag -> damageTags.add(tag.location()));
         if (damageTags.isEmpty()) {
             return BodyPartDefinition.DEFAULT_HITZONE;
         }
-        for (Map.Entry<ResourceLocation, Integer> entry : definition.hitzones().entrySet()) {
+        HitzoneProfile profile = HitzoneApi.getEffectiveProfile(state.definition(), state.stageIndex(),
+                state.broken(), state.severed());
+        for (Map.Entry<ResourceLocation, Integer> entry : profile.channels().entrySet()) {
             if (damageTags.contains(entry.getKey())) {
                 return entry.getValue();
             }

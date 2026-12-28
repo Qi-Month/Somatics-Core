@@ -1,6 +1,6 @@
 # Somatics-Core 设计方案
 
-> 本文只记录已定稿的设计; 未决事项见 [open_issues.md](open_issues.md); 依赖的 Forge 机制见 [forge_multipart.md](forge_multipart.md).
+> 本文只记录已定稿的设计; 未决事项见 [open_issues.md](open_issues.md); 依赖的 Forge 机制见 [forge_multipart.md](forge_multipart.md); 受击结算管线的完整数值公式、数据模型与开发顺序见 [damage_resolution_pipeline.md](damage_resolution_pipeline.md).
 
 ## 项目定位
 
@@ -10,7 +10,7 @@
 - 本库只提供 API 与机制, 不注册具体内容(具体怪物部位定义, 肉质数值, 具体状态等均由使用方注册).
 - 同时提供玩家状态值(耐力, 翔虫等)的注册与管理 API; 具体状态值由使用方注册.
 - 与 MotionValue 的分工见文末跨库衔接.
-- 受击侧职责(2026-12-21 分工裁定, 2026-12-22 补充): 对攻击方完成攻击判定并输出攻击力/伤害包之后的内容做受击结算; 包括部位肉质, 防御力, 属性耐性/吸收等受击减伤, 阶段耐久与总血, 受击硬直, 异常状态与积蓄值, 以及相应数据接口与结果回执. 格挡/防御体系(普通格挡, 精准防御, 自动格挡, 防御性能/防御强化等武器动作与防御判定)归 MotionValue; 弱点特效, 超会心等基于受击位置/肉质的技能判定与加成(技能在玩家身上)也归 MotionValue, 本库只提供肉质只读查询接口. 具体待裁定细则见 open_issues.md 第19-22条.
+- 受击侧职责(2026-12-21 分工裁定, 2026-12-22 补充): 对攻击方完成攻击判定并输出攻击力/伤害包之后的内容做受击结算; 包括部位肉质, 防御力, 属性耐性/吸收等受击减伤, 阶段耐久与总血, 受击硬直, 异常状态与积蓄值, 以及相应数据接口与结果回执. 格挡/防御体系(普通格挡, 精准防御, 自动格挡, 防御性能/防御强化等武器动作与防御判定)归 MotionValue; 弱点特效, 超会心等基于受击位置/肉质的技能判定与加成(技能在玩家身上)也归 MotionValue, 本库只提供肉质只读查询接口. 受击结算管线, 通道公式, 防御/耐性口径与承伤数据接口(open_issues 原 19-22 条)已于 2026-12-28 定稿, 见 [damage_resolution_pipeline.md](damage_resolution_pipeline.md).
 - 拆分来源与复用原则(2026-12-21): 本库与 MotionValue 同由 [Dragon-Motion](https://github.com/Rotten-flower/Dragon-Motion) 的 HuntLib 拆分而来; 受击、部位与承伤相关设计优先复用 Dragon-Motion 既有接口与数据模型(Hitzone/HitzoneProvider, PartAnchorProvider, Impact, Combat, HitEvent/HitEventResult, PartBreakEventPre/Post, PartRuleProfile, Ailment/StatusProfile 等), 不重复造轮子; 可复用对照见 [open_issues.md](open_issues.md) 的「Dragon-Motion 复用对照」.
 
 ## 术语
@@ -38,12 +38,12 @@
 
 ### 肉质
 
-- 肉质按伤害类型索引: 每个部位对每种伤害类型各有 1..100 的肉质, 是该类型伤害的百分比倍率.
+- 肉质按伤害类型索引: 每个部位对每种伤害类型各有 0..100 的肉质(2026-12-28 统一修订为含 0), 是该类型伤害的百分比倍率; 0 表示该通道对部位不造成伤害, 100 为全额. 具体通道由 DamageChannelRegistry 登记, 未配置的通道默认 100; BreakStage 可声明可选的 hitzoneOverrides 作为阶段肉质覆盖.
 - 伤害类型以 Minecraft 原版 DamageType 的标签标识; 肉质表的键是 DamageType 标签(ResourceLocation), 可由使用方扩展. MotionValue 的默认伤害类型标签为 motion_value:slash (斩), motion_value:blunt (打), motion_value:projectile (弹).
 - 命中时从 DamageSource 的 DamageType 所带标签识别本次伤害类型并取对应肉质; 未匹配已知标签或该类型未配置肉质时使用默认肉质 100.
-- 部位受到的实际伤害 = 原始伤害 x 本次伤害类型对应肉质 / 100. 100 不减免, 75 造成 75% 伤害.
+- 单一物理通道且无其它修正时, 部位受到的伤害 = 原始伤害 x 本次伤害类型对应肉质 / 100. 完整的分通道公式(肉质 -> 防御/耐性 -> 修正器 -> 取整保底; 护盾另行判定)见 [damage_resolution_pipeline.md](damage_resolution_pipeline.md) 第四节.
 - 本库不内置具体肉质数值; 部位的各类型肉质由使用方在部位定义中提供.
-- 物理肉质与属性肉质暂不分开(2026-12-22 裁定): 二者同属按 DamageType 标签索引的部位受击数值表(8 种通道), 由同一套 API 承载; 结算时按通道类型调用不同算法(物理与属性各自的公式见 open_issues.md 第 20, 22 条).
+- 物理肉质与属性肉质暂不分开(2026-12-22 裁定): 二者同属按 DamageType 标签索引的部位受击数值表(8 种通道), 由同一套 API 承载; 结算时按通道类型调用不同算法(物理与属性各自的公式见 [damage_resolution_pipeline.md](damage_resolution_pipeline.md) 第四节).
 - 旋律, 爆炸等伤害类型可标记为无视肉质, 通过 DamagePacket 的伤害类型标签与通道标志表达(见受击机制细则).
 - 部位受击数值表统一 API (HitzoneApi): 每部位 8 种按部位索引的百分比数值(物理肉质: 斩/打/弹; 属性吸收: 火/水/雷/冰/龙; 通道可扩展); 提供基础值只读查询与客户端读取; 物理肉质与属性肉质暂不分开, 同一 API 按通道类型调用不同算法; 不含伤口与软化等动态修正.
 
@@ -184,10 +184,16 @@
 - DefenseModifierApi / DamageTakenModifierApi: 对防御力, 实体级属性耐性, 异常阈值/抗性, 硬直抗性等非部位索引表类的受击侧数值提供固定值/百分比/乘区/覆盖修正; 含作用对象, 来源唯一标识, 优先级与顺序, 叠加/互斥/到期, 统一收集与只读查询生效值.
 
 ### 受击结算管线
-- DamageResolutionPipeline: 受击侧阶段化结算顺序(伤害包接收与去重, 防御/耐性/肉质减免, 护盾吸收, 最终伤害保底, 耐久/总血, 硬直, 异常与蓄积, 破坏, 回执); 每阶段可注册处理器与事件; 可取消/可改写; 接收 MotionValue 的受击响应/动作判定结果; 格挡/防御等已归 MotionValue, 见切/GP/精确闪避/相杀等窗口边界以 S7-R 裁定为准.
+- DamageResolutionPipeline(2026-12-28 定稿, 详见 [damage_resolution_pipeline.md](damage_resolution_pipeline.md)): 固定阶段顺序 RECEIVE -> DEDUPLICATE -> HITZONE -> DEFENSE -> ELEMENT_RESISTANCE -> DAMAGE_MODIFIER -> DEFLECTION -> SHIELD -> FINAL_DAMAGE -> DURABILITY_HEALTH -> STAGGER -> ACCUMULATION -> PART_BREAK -> RECEIPT; 每阶段可注册处理器与事件; 仅在 FINAL_DAMAGE 提交前可取消/改写, 提交后不可取消; 接收 MotionValue 的受击响应/动作判定结果; 格挡/防御等已归 MotionValue, 见切/GP/精确闪避/相杀等窗口边界以 S7-R 裁定为准. 原 SHIELD_ABSORB 阶段随护盾模型修订更名为 SHIELD（第 4 步已在管线代码中实现纯计算/回执/事件框架, 本体部位与生命提交留第 5 步）.
+- 防御力/属性耐性: 本库独立属性作基础值(默认 0, 五种元素耐性范围 -100..100) + 修正器链; 物理伤害按 100/(100+D) 减免, 属性伤害按 clamp((100-R)/100,0,2) 减免; 固定/百分比总血通道跳过肉质、防御、耐性, 但仍受受伤修正. 最终按通道以 double 计算后四舍五入取整, 正伤害每通道至少 1 点, 除非该通道严格为 0. 护盾不参与本体逐通道数值内核.
+- 承伤数据: 部位肉质/阶段覆盖归 BodyPartDefinition/BreakStage; 破坏规则归 PartBreakRule; 异常/气绝/减气/骑乘/胆怯等阈值与抗性归 CombatCounterRegistry; 冲击与霸体归 STAGGER; 阶段修正归 CombatPhaseApi; 具体怪物数值与规则均由使用方注册. 回执字段、入口适配、与现有 PartState/PartBreakEvent 的提交顺序见定稿文档.
 
-### 伤害吸收护盾/屏障
-- DamageShieldApi: 实体(可扩展到部位)护盾吸收池, 按通道/来源筛选, 上限与当前值, 吸收顺序与优先级, 来源唯一性与到期, 吸收/耗尽事件, 同步持久化; 在受击结算管线中插入护盾吸收阶段.
+### 护盾/屏障（2026-12-28 主创裁定修订）
+原“按优先级逐通道吸收伤害的护盾池”草案已废弃; 护盾分为两类, 一个怪物同一时刻最多只有一层护盾, 转状态或被打碎即移除:
+- **免伤屏障（ShieldType.IMMUNITY）**: 匹配的整次受击直接无效——伤害, 冲击硬直, 异常/积蓄, 本体部位耐久与本体血量全部不生效; 无耐久, 不会被命中消耗, 由持续时间或所属状态退出移除. 2026-12-28 裁定 (B1): 炎王龙火缠、麒麟雷缠是怪物状态产生的护盾, 实际 ShieldFilter 为 `ALL`——完全免疫箭矢、弹药与近战攻击, 包括属性伤害也完全无效; 免伤屏障语义上等价于全伤害肉质 0、属性吸收 0, 没有肉质表与耐久. 钢龙黑风只拦箭矢（包括弩的弹药）, 用 IMMUNITY + ShieldFilter(attackForms = PROJECTILE, attackTraits 按 MotionValue 注册的共用箭矢/弩弹特性筛选; 本库不硬编码特性 id) 表达. 原“直接弹开箭矢的护盾”并入此类: 命中投射物时由 ImmunityShieldSpec.projectileDisposition 给出 KILL(直接移除) 或 DROP(坠落), 表现均为未击中, 且弹射物之后不再命中任何实体; 本库只做判定、给出处置决定并发布 `ShieldRicochetEvent`, 实际实体操作由后续投射物执行层完成.
+- **耐久护盾部位（ShieldType.DURABILITY）**: 怪物在指定状态下额外生成的受击部位, 拥有自己的碰撞箱（boxCount + ShieldPositioner 世界空间 AABB）、自己的肉质/属性吸收表（hitzones, 键为伤害类型标签, 0..100, 缺省 100, 旧 5 参构造保留）与耐久池（maxDurability / remainingDurability, double）. 裁定 A1(B): 护盾受击按标准数值流程计算——护盾肉质 → 宿主防御/耐性 → 宿主受伤修正 → 每通道最终整数取整 → 各通道整数之和即护盾受击值（ShieldResolver.calculateDurabilityDamage; FIXED/PERCENT_MAX_HEALTH 跳过护盾肉质/防御/耐性但参与受伤修正）; 以该整数和扣护盾耐久. 裁定 A2(A): 命中该部位只扣护盾耐久, 不扣本体血量, 不扣本体部位耐久, 不向本体传导冲击硬直或异常积蓄; 耐久归零即被打碎并移除, 过量伤害不转嫁. 波衣龙液纱属此类. 贯通弹/贯通箭矢是攻击侧投射物的几何穿透: 沿弹道可先后/同时命中液纱碰撞箱（1–2 次命中, 每次按护盾肉质扣液纱耐久）并穿透到下方本体碰撞箱另行结算; 不是护盾侧的“特性穿透/无视护盾”规则, 也不再把护盾视为吸收本击伤害的池.
+- **黑风近战范围龙风压**: 钢龙黑风在近战攻击范围内向玩家施加龙风压使其无法攻击, 属于状态/光环效果与怪物招式行为（后续通用实体状态系统与 MotionValue/使用方承载）, 不归护盾判定 API; 护盾 API 只负责“箭矢被拦下且不再命中任何实体”.
+- **实现（第 3–4 步，2026-12-28）**: `top.matcha.somatics.api.shield` 提供 ShieldType, ShieldFilter（channels/kinds/elements/damageTypeTags/attackForms/attackTraits）, ProjectileDisposition, ShieldPositioner, ShieldSpec（ImmunityShieldSpec / DurabilityShieldSpec 封闭接口; DurabilityShieldSpec 增加 hitzones 与旧 5 参重载）, ShieldState（ImmunityShieldState / DurabilityShieldState）, ImmunityResolution, DurabilityHitResult, ShieldResolver（纯 Java 免伤判定、calculateDurabilityDamage 护盾肉质计算、耐久扣除）, DamageShieldApi, 以及五个通知型不可取消服务端事件 `ShieldCreatedEvent`（addShield 成功后）/ `ShieldHitEvent`（扣耐久后）/ `ShieldBrokenEvent`（打碎后）/ `ShieldExpiredEvent`（时长到期移除后）/ `ShieldRicochetEvent`（免伤屏障拦截投射物, 原拟 ShieldProjectileDeflectedEvent 改名）. `top.matcha.somatics.common.shield` 提供单层 ShieldStore（tick() 返回到期记录）与 ShieldRuntime（按标准自动订阅: 服务端 tick END 到期并发布 ShieldExpiredEvent, 离开世界/停服清理, 已接入 SomaticsCore）. `DamagePacket` 新增 attackForm(AttackForm) 与 attackTraits(ResourceLocation 集合), 旧构造保留并缺省 UNSPECIFIED/空集. 全通道带 IGNORE_SHIELD 的命中透传护盾; 显式耐久护盾目标全通道带该标志时不结算到护盾（回执 INVALIDATED + shield_bypassed）; 免伤屏障按整击匹配（任一通道满足通道级条件即整击无效）. 第 4 步管线 `DamageResolutionPipeline` 已接入 SHIELD 阶段、护盾回执字段、护盾事件与显式入口 `DamageResolver.resolveShieldHit/previewShieldHit`（纯 Java: DamagePipelineRequest.shieldHit）; 运行期耐久护盾命中会把耐久变化提交 ShieldStore. 当前仍为内存态; 实体级碰撞命中路由、投射物 KILL/DROP 实际执行、本体部位/生命提交、网络同步与持久化随后续步骤接入.
 
 ### 捕获判定与捕获值
 - CaptureApi: 捕获条件注册(总血比例阈值, 允许的控制状态/陷阱标签, 所需麻醉积蓄), 麻醉积蓄, isCapturable/getCaptureProgress, tryCapture/失败/解除, 捕获事件与回执; 奖励由使用方处理.
@@ -195,6 +201,8 @@
 ## API 草案
 
 **类名与签名均为提案, 未定稿.**
+
+> 注(2026-12-28): 受击结算相关的数据模型、枚举与入口签名已在 [damage_resolution_pipeline.md](damage_resolution_pipeline.md) 第二、三、五节定稿; 下方旧草案与定稿冲突处(如 ResolutionStage 枚举, DamageFlag, DamagePacket/HitReceipt, 修正器签名)以后者为准.
 
 ```java
 BodyPartRegistry.register(EntityType<? extends LivingEntity> type, BodyPartDefinition... parts);
@@ -361,17 +369,37 @@ CombatPhaseApi.isInPhase(LivingEntity entity, ResourceLocation phaseId); // -> b
 EnrageApi.enter(LivingEntity entity); // 进入/退出阶段(提案别名)
 EnrageApi.exit(LivingEntity entity);
 
-// 受击结算管线
-enum ResolutionStage { RECEIVE, DEDUPLICATE, DAMAGE_REDUCTION, SHIELD_ABSORB, FINAL_DAMAGE, DURABILITY_HEALTH, STAGGER, ACCUMULATION, PART_BREAK, RECEIPT }
-interface ResolutionHandler { void handle(ResolutionContext context); } // context 含 DamagePacket, 受击者, 当前伤害与回执构建器
-DamageResolutionPipeline.registerHandler(ResolutionStage stage, int priority, ResolutionHandler handler);
+// 受击结算管线（2026-12-28 第 4 步已实现, 名称定稿）
+enum ResolutionStage { RECEIVE, DEDUPLICATE, HITZONE, DEFENSE, ELEMENT_RESISTANCE, DAMAGE_MODIFIER, DEFLECTION, SHIELD, FINAL_DAMAGE, DURABILITY_HEALTH, STAGGER, ACCUMULATION, PART_BREAK, RECEIPT }
+interface ResolutionHandler { void handle(ResolutionContext context); }
+DamageResolutionPipeline.registerHandler(ResolutionStage stage, int priority, ResolutionHandler handler); // 仅 DAMAGE_MODIFIER/DEFLECTION/SHIELD/STAGGER/ACCUMULATION/PART_BREAK 接受外部处理器
+DamageResolver.resolve(ServerLevel level, DamagePacket packet, LivingEntity target, @Nullable BodyPartEntity hitPart, int boxIndex); // -> HitReceipt
+DamageResolver.preview(...); // 预测回执, 无副作用
+DamageResolver.resolveShieldHit(ServerLevel level, DamagePacket packet, LivingEntity target, ResourceLocation shieldSourceId, int boxIndex); // -> HitReceipt, 耐久护盾命中
+DamageResolver.previewShieldHit(...); // 耐久护盾预测
+// 纯 Java: DamageResolver.resolve(DamagePipelineRequest) / preview(...) / resolve(request, gameTime, DamageDedupeTable, DamageEventPublisher)
+// 管线事件（定名）: DamageReceiveEvent, DamageCalculatingEvent, DamageCalculatedEvent, DamageDeflectedEvent, DamageStaggerEvent, DamageResolvedEvent; 骨架: AccumulationThresholdEvent, AilmentTriggeredEvent, HealthThresholdEvent, PartBreakRewardEvent
+// 护盾事件（定名）: ShieldCreatedEvent, ShieldHitEvent, ShieldBrokenEvent, ShieldExpiredEvent, ShieldRicochetEvent
 
-// 伤害吸收护盾/屏障
-record ShieldSpec(ResourceLocation sourceId, float capacity, int durationTicks, Set<ResourceLocation> allowedChannels, float priority) {}
-DamageShieldApi.addShield(LivingEntity target, ShieldSpec spec);
-DamageShieldApi.removeShield(LivingEntity target, ResourceLocation sourceId);
-DamageShieldApi.getShields(LivingEntity target); // -> List<ShieldState>
-DamageShieldApi.getRemaining(LivingEntity target, ResourceLocation sourceId); // -> float
+// 护盾/屏障（2026-12-28 定稿，详细签名见 api.shield）
+enum ShieldType { IMMUNITY, DURABILITY } // 免伤屏障 / 耐久护盾部位; 一个目标最多一层
+enum ProjectileDisposition { KILL, DROP } // 免伤屏障拦下投射物后的处置
+record ShieldFilter(Set<ResourceLocation> channels, Set<DamageChannelKind> kinds, Set<ResourceLocation> elements,
+                    Set<ResourceLocation> damageTypeTags, Set<AttackForm> attackForms, Set<ResourceLocation> attackTraits) {}
+sealed interface ShieldSpec permits ImmunityShieldSpec, DurabilityShieldSpec {}
+record ImmunityShieldSpec(ResourceLocation sourceId, ShieldFilter filter, int durationTicks, ProjectileDisposition projectileDisposition) implements ShieldSpec {}
+record DurabilityShieldSpec(ResourceLocation sourceId, int durationTicks, double maxDurability, int boxCount, ShieldPositioner positioner, Map<ResourceLocation, Integer> hitzones) implements ShieldSpec {} // 旧 5 参构造保留, 缺省空表=全100
+DamageShieldApi.addShield(LivingEntity target, ShieldSpec spec); // 已有护盾抛 IllegalStateException
+DamageShieldApi.removeShield(LivingEntity target, ResourceLocation sourceId); // -> boolean
+DamageShieldApi.clearShield(LivingEntity target); // -> boolean
+DamageShieldApi.getShield(LivingEntity target); // -> Optional<ShieldState>
+DamageShieldApi.getShields(LivingEntity target); // -> List<ShieldState>（0 或 1 项）
+DamageShieldApi.getRemaining(LivingEntity target, ResourceLocation sourceId); // -> OptionalDouble（仅耐久护盾）
+DamageShieldApi.getHitboxes(LivingEntity target, float partialTick); // -> List<AABB>（仅耐久护盾）
+DamageShieldApi.applyDurabilityDamage(LivingEntity target, double damage); // -> Optional<DurabilityHitResult>（仅扣护盾耐久, 归零即移除）
+ShieldResolver.resolveImmunity(ImmunityShieldState state, DamagePacket packet); // -> ImmunityResolution
+ShieldResolver.calculateDurabilityDamage(DamagePacket packet, DamageCalculationInput hostInput, DurabilityShieldSpec spec); // -> DamageCalculationResult（护盾肉质 + 宿主减伤, 标准取整）
+ShieldResolver.applyDurabilityDamage(DurabilityShieldState state, double damage); // -> DurabilityHitResult
 ```
 
 #### 捕获
@@ -404,10 +432,11 @@ CaptureApi.tryCapture(LivingEntity entity, @Nullable Player source); // -> boole
 - API 原则: 两库均只提供 API 与机制, 不注册具体内容; 具体武器, 招式, 怪物, 怪物攻击, 部位定义, 肉质数值, 状态定义与残肢实体等均由使用方注册.
 - 依赖方向: MotionValue 单向依赖本库; 本库不依赖 MotionValue.
 - 伤害交接: MotionValue 的一次命中对目标输出伤害包(各通道原始伤害与伤害类型标签及攻击侧标志), 由本库受击入口接收; 本库按 DamageType 标签识别伤害类型, 用对应肉质并叠加防御力, 属性耐性/吸收等受击减伤后得到实际伤害, 扣阶段耐久, 宿主总血扣实际伤害走原版伤害流程, 并把最终伤害与受击结果回执给 MotionValue; 攻击方不绕过部位直接扣宿主总血.
-- 受击减伤: 肉质, 防御力, 属性耐性/吸收, 异常与积蓄值等均属本库; MotionValue 只输出攻击侧原始伤害与伤害通道标志, 不结算任何受击方减伤. 格挡/防御体系不属本库, 归 MotionValue. 肉质与承伤数据接口的迁移条目见 open_issues.md 第19-22条.
+- 受击减伤: 肉质, 防御力, 属性耐性/吸收, 异常与积蓄值等均属本库; MotionValue 只输出攻击侧原始伤害与伤害通道标志, 不结算任何受击方减伤. 格挡/防御体系不属本库, 归 MotionValue. 肉质与承伤数据接口的结算口径见 [damage_resolution_pipeline.md](damage_resolution_pipeline.md).
 - 格挡/防御与弱点技能(2026-12-22 分工裁定): 格挡/防御体系(普通格挡, 精准防御, 自动格挡, 防御性能/防御强化, 格挡耐力消耗, 削血, 格挡击退, 无法格挡攻击, 防御动作的判定窗口与响应规则)是武器动作, 归 MotionValue; 弱点特效, 超会心等技能判定依赖受击位置/肉质, 但技能在玩家身上, 属攻击侧界限判定, 也归 MotionValue. 本库只提供部位肉质只读查询接口供其读取.
 - 事件顺序: MotionValue 命中检测 -> 输出伤害包 -> 本库受击接收, 去重与受击减伤结算 -> 本库扣耐久/总血并抛出受击侧事件 -> 结果回执 MotionValue 用于命中后事件与表现.
 - 去重: MotionValue 以宿主为粒度, 同一段攻击对同一宿主只命中一个部位; 本库保留同一次伤害(同一 tick 同一个 DamageSource 实例)对同一部位只结算一次.
 - 范围伤害: MotionValue 来源的范围伤害, 部位判定属于 MotionValue 的攻击过程逻辑; MotionValue 对同一宿主同一次 AOE 只选定一个部位, 并把选中的部位碰撞箱作为普通部位命中交给本库 hurt 结算. 非 MotionValue 来源的范围伤害(如原版爆炸等)由本库受击入口统一按距离优先判定部位并避免重复结算(2026-12-22 裁定, 见部位系统/命中结算).
 - 玩家状态值: 耐力, 翔虫等玩家状态值以整数注册到本库的玩家状态值 API; MotionValue 的招式, 派生条件与闪避通过该 API 读取, 消耗或恢复; 本库提供固定值与百分比修正器(含临时上限修正)并统一结算, 具体实时改变由 MotionValue 封装, 使用端填入实际数值; 本库不内置具体状态值及其效果(2026-12-22 裁定). 弹药, 气刃, 属性瓶, 旋律等武器招式资源由 MotionValue 的武器招式资源 API 提供, 不注册为本库的玩家状态值.
 - 网络与事件: 本库的部位, 状态与玩家状态值事件只在服务端触发, 数据由本库 SimpleChannel 同步并写入宿主或玩家 PersistentData; MotionValue 的命中与伤害结算在服务端进行, 客户端只做表现.
+- 命中反馈显示(2026-12-28 裁定): 结算最终伤害后在发起伤害的玩家屏幕上显示伤害数值, 是否暴击与是否击中弱点归 MotionValue; 本库只通过 HitReceipt 提供最终伤害, 分通道结果, 命中部位与命中时有效肉质快照(ChannelReceipt.hitzonePercent), 不判定暴击/弱点, 不负责定向反馈发包与 HUD/浮动数字渲染. 详见 [damage_resolution_pipeline.md](damage_resolution_pipeline.md) 3.4 节.

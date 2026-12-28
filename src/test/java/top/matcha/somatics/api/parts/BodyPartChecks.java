@@ -136,13 +136,15 @@ public final class BodyPartChecks {
         c.equal(BodyPartDefinition.DEFAULT_HITZONE, def.hitzoneFor(nextTag("unconfigured")),
                 "unconfigured damage type must use default 100");
         c.equal(100, def.hitzoneFor(null), "null damage type must use default 100");
-        c.equal(1, BodyPartDefinition.MIN_HITZONE, "minimum hitzone constant");
+        c.equal(0, BodyPartDefinition.MIN_HITZONE, "minimum hitzone constant");
         c.equal(100, BodyPartDefinition.MAX_HITZONE, "maximum hitzone constant");
 
+        ResourceLocation zeroTag = nextTag("zero");
         ResourceLocation oneTag = nextTag("one");
         ResourceLocation hundredTag = nextTag("hundred");
         BodyPartDefinition boundary = definition(nextPartId(), 1, List.of(),
-                Map.of(oneTag, 1, hundredTag, 100), Set.of());
+                Map.of(zeroTag, 0, oneTag, 1, hundredTag, 100), Set.of());
+        c.equal(0, boundary.hitzoneFor(zeroTag), "hitzone 0 accepted");
         c.equal(1, boundary.hitzoneFor(oneTag), "hitzone 1 accepted");
         c.equal(100, boundary.hitzoneFor(hundredTag), "hitzone 100 accepted");
         c.check(boundary.unbreakable(), "empty stage list must mean unbreakable");
@@ -177,10 +179,6 @@ public final class BodyPartChecks {
         c.expectThrows(NullPointerException.class,
                 () -> definition(nextPartId(), 1, List.of(), Map.of(), withNullTag), "null tag element must be rejected");
 
-        ResourceLocation zeroTag = nextTag("zero");
-        c.expectThrows(IllegalArgumentException.class,
-                () -> definition(nextPartId(), 1, List.of(), Map.of(zeroTag, 0), Set.of()),
-                "hitzone 0 must be rejected");
         ResourceLocation highTag = nextTag("high");
         c.expectThrows(IllegalArgumentException.class,
                 () -> definition(nextPartId(), 1, List.of(), Map.of(highTag, 101), Set.of()),

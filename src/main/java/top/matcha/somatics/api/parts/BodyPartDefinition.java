@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>字段语义：</p>
  * <ul>
  *     <li>{@code id}：部位 id, 作用域为所属 EntityType, 同一 EntityType 内唯一；</li>
- *     <li>{@code hitzones}：按伤害类型标签索引的肉质百分比表, 每项取值 1..100；
+ *     <li>{@code hitzones}：按伤害类型标签索引的肉质百分比表, 每项取值 0..100（0 表示该通道不造成伤害）；
  *         查询未配置的类型时使用默认肉质 {@value #DEFAULT_HITZONE}；</li>
  *     <li>{@code stages}：按顺序推进的破坏阶段列表, 允许为空（空列表表示不可破坏部位）；</li>
  *     <li>{@code boxCount}：碰撞箱数量, 注册时定死, 运行期只改位置与尺寸；</li>
@@ -40,8 +40,8 @@ public record BodyPartDefinition(
 
     /** 未配置或未匹配到伤害类型标签时使用的默认肉质百分比. */
     public static final int DEFAULT_HITZONE = 100;
-    /** 肉质百分比下限. */
-    public static final int MIN_HITZONE = 1;
+    /** 肉质百分比下限；0 表示该通道不造成伤害. */
+    public static final int MIN_HITZONE = 0;
     /** 肉质百分比上限. */
     public static final int MAX_HITZONE = 100;
 
@@ -84,7 +84,7 @@ public record BodyPartDefinition(
      * 查询该部位对某个伤害类型标签的肉质百分比.
      *
      * @param damageTypeTag 伤害类型标签 id；为 null 或未配置时返回 {@value #DEFAULT_HITZONE}
-     * @return 1..100 的肉质百分比
+     * @return 0..100 的肉质百分比, 0 表示该通道不造成伤害
      */
     public int hitzoneFor(@Nullable ResourceLocation damageTypeTag) {
         if (damageTypeTag == null) {
