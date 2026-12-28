@@ -3,11 +3,10 @@ package top.matcha.somatics.common.parts;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
@@ -22,14 +21,16 @@ import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.entity.PartEntity;
 import top.matcha.somatics.SomaticsCore;
+import top.matcha.somatics.api.damage.DamagePacket;
+import top.matcha.somatics.api.damage.DamageResolver;
+import top.matcha.somatics.api.damage.HitReceipt;
 import top.matcha.somatics.api.parts.BodyPartDefinition;
 import top.matcha.somatics.api.parts.BodyPartRegistry;
 import top.matcha.somatics.api.parts.BreakStage;
-import top.matcha.somatics.api.parts.HitzoneApi;
-import top.matcha.somatics.api.parts.HitzoneProfile;
 import top.matcha.somatics.api.parts.PartBreakEvent;
 import top.matcha.somatics.api.parts.PartBrokenEvent;
 import top.matcha.somatics.api.parts.PartSnapshot;
+import top.matcha.somatics.common.damage.VanillaDamageAdapter;
 import top.matcha.somatics.common.network.SomaticsNetwork;
 import org.jetbrains.annotations.Nullable;
 
@@ -50,7 +51,17 @@ public final class PartAttachment {
     private final Map<ResourceLocation, Slot> slotsById;
     private final PartEntity<?>[] allParts;
     private final boolean[] boxActive;
-    private final IdentityHashMap<DamageSource, Set<ResourceLocation>> settledHits = new IdentityHashMap<>();
+
+    /**
+     * 一次管线部位耐久提交后的实际状态结果.
+     *
+     * @param stageAfter      提交后的阶段下标
+     * @param broken          本次命中是否使部位首次进入完全破坏
+     * @param severed         提交后是否处于 SEVER 失活
+     * @param durabilityAfter 提交后的当前阶段剩余耐久
+     */
+    public record DamageCommit(int stageAfter, boolean broken, boolean severed, float durabilityAfter) {
+    }
 
     private static final class Slot {
         private final BodyPartDefinition definition;
@@ -124,11 +135,9 @@ public final class PartAttachment {
     public void tick() {
         if (!host.isAlive() || host.isRemoved()) {
             deactivateAllBoxes();
-            settledHits.clear();
             return;
         }
         refreshPositions();
-        settledHits.clear();
     }
 
     /**
@@ -141,7 +150,6 @@ public final class PartAttachment {
         for (Slot slot : slots) {
             slot.state.reset();
         }
-        settledHits.clear();
         host.getPersistentData().remove(PERSISTENT_KEY);
         deactivateAllBoxes();
         SomaticsNetwork.sendPartSnapshot(host, writeStateTag());
@@ -163,7 +171,6 @@ public final class PartAttachment {
         for (Slot slot : slots) {
             slot.state.reset();
         }
-        settledHits.clear();
         if (tag == null || !tag.contains("version", Tag.TAG_INT) || tag.getInt("version") != DATA_VERSION) {
             return;
         }
@@ -431,7 +438,7 @@ public final class PartAttachment {
     }
 
     /**
-     * 服务端受击入口：肉质换算 → 阶段耐久/事件 → 原版宿主扣血一次；同 tick 同 DamageSource 实例同部位只结算一次.
+     * 服务端原版部位受击入口：转换为单通道伤害包后交给统一管线；由管线去重、肉质/减伤、耐久提交与生命提交.
      */
     boolean hurt(BodyPartEntity part, @Nullable DamageSource source, float amount) {
         if (host.level().isClientSide || source == null) {
@@ -450,39 +457,49 @@ public final class PartAttachment {
         if (state == null) {
             return false;
         }
-        ResourceLocation partId = part.getPartId();
-        Set<ResourceLocation> settled = settledHits.get(source);
-        if (settled != null && settled.contains(partId)) {
-            return false;
-        }
-        if (settled == null) {
-            settled = new HashSet<>();
-            settledHits.put(source, settled);
-        }
-        settled.add(partId);
-
-        int hitzone = hitzoneFor(state, source);
-        double actualDouble = (double) amount * (double) hitzone / 100.0D;
-        float actual = (float) Math.min(actualDouble, Float.MAX_VALUE);
-        applyStageDamage(part, state, source, actual);
-        host.hurt(source, actual);
-        return true;
+        ServerLevel level = (ServerLevel) host.level();
+        DamagePacket packet = VanillaDamageAdapter.fromVanillaSource(source, amount, host, part);
+        HitReceipt receipt = DamageResolver.resolve(level, packet, host, part, part.getBoxIndex());
+        return VanillaDamageAdapter.isHurtHandled(receipt);
     }
 
-    private void applyStageDamage(BodyPartEntity hitBox, PartState state, DamageSource source, float actual) {
-        if (!state.canTakeStageDamage()) {
-            return;
+    /**
+     * 由受击管线在 DURABILITY_HEALTH 阶段调用：扣除当前阶段耐久并触发破坏事件.
+     *
+     * <p>取消语义与原实现一致：{@link PartBreakEvent} 被取消时若监听者调用过 setter 则写入该值（由事件 setter 立即生效），
+     * 否则恢复命中前耐久；未取消时推进阶段/完全破坏并发出 {@link PartBrokenEvent}. 只有实际状态变化才保存并同步.</p>
+     *
+     * @param hitBox 命中的部位碰撞箱（必须属于本附挂宿主）
+     * @param damage 本击对部位耐久的伤害，有限且 >= 0
+     * @param source 供部位破坏事件读取的伤害源
+     * @return 提交后的实际阶段/破坏/失活/耐久
+     */
+    public DamageCommit commitDamage(BodyPartEntity hitBox, float damage, DamageSource source) {
+        Objects.requireNonNull(hitBox, "hitBox");
+        Objects.requireNonNull(source, "source");
+        if (hitBox.getParent() != host) {
+            throw new IllegalArgumentException("Body part does not belong to attachment host");
+        }
+        if (!Float.isFinite(damage) || damage < 0.0F) {
+            throw new IllegalArgumentException("Part durability damage must be finite and >= 0, got " + damage);
+        }
+        PartState state = stateForBox(hitBox);
+        if (state == null) {
+            throw new IllegalArgumentException("Body part box is not part of this attachment");
+        }
+        if (!state.canTakeStageDamage() || damage <= 0.0F) {
+            return new DamageCommit(state.stageIndex(), false, state.severed(), state.durability());
         }
         float previous = state.durability();
-        float after = previous - actual;
+        float after = previous - damage;
         if (after > 0.0F && Float.isFinite(after)) {
             state.setDurability(after);
             saveAndSync();
-            return;
+            return new DamageCommit(state.stageIndex(), false, state.severed(), state.durability());
         }
         BreakStage stage = state.currentStage();
         if (stage == null) {
-            return;
+            return new DamageCommit(state.stageIndex(), false, state.severed(), state.durability());
         }
         state.setDurability(0.0F);
         PartBreakEvent breakEvent = new PartBreakEvent(hitBox, stage, 0.0F, hitBox.getBoxIndex(), source);
@@ -492,9 +509,10 @@ public final class PartAttachment {
                 state.setDurability(previous);
             }
             saveAndSync();
-            return;
+            return new DamageCommit(state.stageIndex(), false, state.severed(), state.durability());
         }
         state.completeCurrentStage();
+        boolean firstFullyBroken = state.broken();
         PartBrokenEvent brokenEvent = new PartBrokenEvent(hitBox, stage, hitBox.getBoxIndex(), source,
                 state.broken(), state.severed());
         MinecraftForge.EVENT_BUS.post(brokenEvent);
@@ -502,6 +520,7 @@ public final class PartAttachment {
             deactivateSlot(slots[hitBox.getSlotIndex()]);
         }
         saveAndSync();
+        return new DamageCommit(state.stageIndex(), firstFullyBroken, state.severed(), state.durability());
     }
 
     private PartSnapshot snapshot(Slot slot) {
@@ -638,19 +657,4 @@ public final class PartAttachment {
         return entry.getBoolean(key);
     }
 
-    private static int hitzoneFor(PartState state, DamageSource source) {
-        Set<ResourceLocation> damageTags = new HashSet<>();
-        source.typeHolder().tags().forEach(tag -> damageTags.add(tag.location()));
-        if (damageTags.isEmpty()) {
-            return BodyPartDefinition.DEFAULT_HITZONE;
-        }
-        HitzoneProfile profile = HitzoneApi.getEffectiveProfile(state.definition(), state.stageIndex(),
-                state.broken(), state.severed());
-        for (Map.Entry<ResourceLocation, Integer> entry : profile.channels().entrySet()) {
-            if (damageTags.contains(entry.getKey())) {
-                return entry.getValue();
-            }
-        }
-        return BodyPartDefinition.DEFAULT_HITZONE;
-    }
 }

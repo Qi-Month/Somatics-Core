@@ -4,7 +4,9 @@
 .idea
 /run
 /run-data
+# Generated resources are versioned; ignore only DataGen's hash cache.
 /src/generated/*
 /bin/
 /.tmp-aa
 docs/HANDOFF.md
+/src/generated

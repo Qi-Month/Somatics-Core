@@ -11,9 +11,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.registries.RegistryObject;
 import org.jetbrains.annotations.Nullable;
-import top.matcha.somatics.api.attribute.AttributeIds;
 import top.matcha.somatics.api.modifier.ModifierEntry;
 import top.matcha.somatics.api.modifier.ModifierKeys;
 import top.matcha.somatics.api.parts.HitzoneApi;
@@ -22,19 +22,22 @@ import top.matcha.somatics.api.parts.PartQueryApi;
 import top.matcha.somatics.api.parts.PartSnapshot;
 import top.matcha.somatics.api.shield.DurabilityShieldState;
 import top.matcha.somatics.api.shield.ShieldState;
+import top.matcha.somatics.api.stagger.StaggerCalculator;
+import top.matcha.somatics.api.stagger.StaggerResolution;
+import top.matcha.somatics.api.stagger.StaggerState;
 import top.matcha.somatics.common.attributes.SomaticsAttributes;
 import top.matcha.somatics.common.damage.DamagePipelineRuntime;
 import top.matcha.somatics.common.modifier.ModifierRuntime;
 import top.matcha.somatics.common.parts.BodyPartEntity;
 import top.matcha.somatics.common.shield.ShieldRuntime;
+import top.matcha.somatics.common.stagger.StaggerRuntime;
 
 /**
  * 受击结算统一入口：纯 Java 管线入口 + 运行期（Forge 实体/世界）适配入口.
  *
- * <p>第 4 步只完成管线框架、回执、事件与纯计算：运行期入口读取实体属性/修正器/部位/护盾账本并组装快照,
- * 不提交本体部位耐久、生命、冲击、积蓄或世界状态（第 5 步接入）. 运行期耐久护盾命中入口在返回前会把
- * 已算出的护盾受击值提交到护盾账本（并已在 SHIELD 流程中发布 ShieldHitEvent/ShieldBrokenEvent）,
- * preview 不提交. 纯 Java 入口不修改任何外部状态.</p>
+ * <p>纯 Java 入口只做计算与回执, 不修改任何外部状态. 运行期入口读取实体属性/修正器/部位/护盾账本并组装快照；
+ * 本体/部位命中在非预览结算时由管线 DURABILITY_HEALTH 阶段提交阶段耐久、破坏事件与内层生命扣除；
+ * 运行期耐久护盾命中在管线内先提交护盾账本耐久再发布 ShieldHitEvent/ShieldBrokenEvent；preview 不提交. 冲击/积蓄/部位后处理仍由后续步骤接入.</p>
  */
 public final class DamageResolver {
 
@@ -142,22 +145,41 @@ public final class DamageResolver {
     }
 
     /**
-     * 非伤害冲击入口（第 4 步占位）：只生成回执骨架, 不修改实体/状态, 不发布事件.
-     * 第 7 步接入 STAGGER 子系统后改为走统一硬直处理.
+     * 非伤害直接冲击入口：不创建伤害、不经护盾与减伤阶段, 只走硬直计算、提交与通知.
      *
-     * @param target   目标实体
+     * @param target   目标实体（服务端）
      * @param impact   冲击源参数
      * @param sourceId 来源 id
      * @return 回执；目标不可用返回 TARGET_UNAVAILABLE
+     * @throws IllegalStateException 在客户端调用
      */
     public static HitReceipt applyImpact(LivingEntity target, ImpactSpec impact, ResourceLocation sourceId) {
         Objects.requireNonNull(target, "target");
         Objects.requireNonNull(impact, "impact");
         Objects.requireNonNull(sourceId, "sourceId");
+        if (target.level().isClientSide()) {
+            throw new IllegalStateException("applyImpact is server-authoritative and cannot run on the client");
+        }
         if (target.isRemoved() || !target.isAlive()) {
             return unavailableReceipt();
         }
-        return simpleReceipt(ResolutionOutcome.SETTLED, false, impact.level(), Map.of(), Set.of());
+        List<ModifierEntry> statModifiers = ModifierRuntime.defenseStore().getModifiers(target.getUUID());
+        StaggerResolution resolution = StaggerCalculator.calculate(impact, statModifiers);
+        java.util.Optional<StaggerState> committed = StaggerRuntime.commit(target, sourceId, resolution);
+        Set<ResourceLocation> flags = new java.util.LinkedHashSet<>();
+        if (resolution.resisted()) {
+            flags.add(DamageResultFlags.STAGGER_RESISTED);
+        }
+        if (resolution.knockbackOnly()) {
+            flags.add(DamageResultFlags.KNOCKBACK_ONLY);
+        }
+        ImpactLevel receiptLevel = resolution.hardStagger() && committed.isPresent() ? resolution.level() : null;
+        HitReceipt receipt = simpleReceipt(ResolutionOutcome.SETTLED, false, receiptLevel, Map.of(), flags);
+        if (receiptLevel != null) {
+            MinecraftForge.EVENT_BUS.post(new DamageStaggerEvent(target, impact, resolution));
+        }
+        MinecraftForge.EVENT_BUS.post(new DamageResolvedEvent(target.getUUID(), receipt));
+        return receipt;
     }
 
     /**
@@ -252,21 +274,20 @@ public final class DamageResolver {
             request = request.asPreview();
         }
         ResolutionContext context = new ResolutionContext(request, level, target, null);
-        HitReceipt receipt = DamageResolutionPipeline.run(context, level.getGameTime(),
+        return DamageResolutionPipeline.run(context, level.getGameTime(),
                 DamagePipelineRuntime.dedupeTable(),
                 preview ? DamageEventPublisher.NOOP : DamagePipelineRuntime.publisher());
-        if (!preview && receipt.outcome() == ResolutionOutcome.SETTLED && receipt.shieldHit()) {
-            double computedDamage = receipt.shieldDurabilityDamage() + receipt.shieldOverkill();
-            ShieldRuntime.store().damageDurability(target.getUUID(), computedDamage);
-        }
-        return receipt;
     }
 
     private static DamageCalculationInput buildTargetInput(LivingEntity target, @Nullable BodyPartEntity hitPart,
                                                            DamagePacket packet) {
         Map<ResourceLocation, Double> baseStats = new LinkedHashMap<>();
         baseStats.put(ModifierKeys.DEFENSE, attributeValue(target, SomaticsAttributes.DEFENSE));
-        for (ResourceLocation elementId : AttributeIds.RESISTANCE_ATTRIBUTE_BY_ELEMENT.keySet()) {
+        for (DamageChannelEntry entry : packet.channels()) {
+            ResourceLocation elementId = entry.effectiveElementId();
+            if (elementId == null || baseStats.containsKey(elementId)) {
+                continue;
+            }
             RegistryObject<Attribute> resistance = SomaticsAttributes.resistanceAttribute(elementId);
             baseStats.put(elementId, resistance == null ? 0.0D : attributeValue(target, resistance));
         }

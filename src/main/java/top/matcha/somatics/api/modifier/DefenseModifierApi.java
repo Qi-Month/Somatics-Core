@@ -15,7 +15,10 @@ import top.matcha.somatics.common.modifier.ModifierRuntime;
  *
  * <p>有效值 = 基础属性值（防御键 {@code somatics_core:defense} 取防御属性, 耐性键取元素 id
  * 对应的内置耐性属性；自定义元素基础值为 0）叠加同键修正器链, 再夹到防御力 [0, 9999]
- * 或耐性 [-100, 100]. 修正器仅服务端权威存储；同一 (目标, 键, 来源) 再次添加覆盖旧记录并重置时长.</p>
+ * 或耐性 [-100, 100]. 修正器仅服务端权威存储；同一 (目标, 键, 来源) 再次添加覆盖旧记录并重置时长.
+ * add/remove/getModifiers 也接受硬直修正键（super_armor_level、stagger_resistance、roar_resistance、
+ * wind_resistance、tremor_resistance 及自定义冲击类型专属键）, 由 StaggerCalculator 解释；
+ * getEffective 仅用于防御力与属性耐性, 不用于硬直键.</p>
  */
 public final class DefenseModifierApi {
 

@@ -9,9 +9,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
-import top.matcha.somatics.api.modifier.DefenseMath;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
 import top.matcha.somatics.api.modifier.ModifierChain;
-import top.matcha.somatics.api.modifier.ModifierEntry;
 import top.matcha.somatics.api.shield.DurabilityHitResult;
 import top.matcha.somatics.api.shield.DurabilityShieldState;
 import top.matcha.somatics.api.shield.ImmunityShieldState;
@@ -21,6 +22,12 @@ import top.matcha.somatics.api.shield.ShieldRicochetEvent;
 import top.matcha.somatics.api.shield.ShieldResolver;
 import top.matcha.somatics.api.shield.ShieldState;
 import top.matcha.somatics.api.shield.ShieldType;
+import top.matcha.somatics.api.stagger.StaggerCalculator;
+import top.matcha.somatics.api.stagger.StaggerResolution;
+import top.matcha.somatics.common.damage.DamageHealthApplier;
+import top.matcha.somatics.common.parts.PartAttachment;
+import top.matcha.somatics.common.parts.PartAttachments;
+import top.matcha.somatics.common.stagger.StaggerRuntime;
 
 /**
  * 受击结算管线：固定 14 阶段顺序、外部阶段处理器注册与纯 Java 执行引擎.
@@ -30,8 +37,9 @@ import top.matcha.somatics.api.shield.ShieldType;
  * priority=0, 外部处理器 priority < 0 在核心前执行, priority >= 0 在核心后执行, 同优先级按注册顺序.
  * 其它阶段调用 {@link #registerHandler} 抛出 {@link UnsupportedOperationException}.</p>
  *
- * <p>本类在第 4 步只做纯计算与事件/回执骨架：不修改世界、实体、护盾账本、部位耐久或生命值,
- * 也不消耗护盾耐久; 实际提交由第 5 步接入. preview 请求不登记去重、不发布事件、不修改任何状态.</p>
+ * <p>纯 Java 入口（无运行期实体/世界引用）只做计算与事件/回执骨架, 不修改任何外部状态; 运行期入口在非预览
+ * {@code SETTLED} 路径的 DURABILITY_HEALTH 阶段提交部位耐久/破坏事件与内部生命扣除; 耐久护盾的账本提交由
+ * {@link DamageResolver#resolveShieldHit} 在管线返回后完成. preview 不登记去重、不发布事件、不修改任何状态.</p>
  */
 public final class DamageResolutionPipeline {
 
@@ -223,6 +231,10 @@ public final class DamageResolutionPipeline {
                 context.flags.add(DamageResultFlags.SHIELD_BROKEN);
             }
             if (!preview) {
+                if (context.target() != null && context.level() != null) {
+                    top.matcha.somatics.common.shield.ShieldRuntime.store()
+                            .damageDurability(context.targetId(), total);
+                }
                 context.postEvent(new ShieldHitEvent(context.targetId(), context.target(), shield.spec(),
                         remainingBefore, hit));
                 if (hit.broken()) {
@@ -235,15 +247,28 @@ public final class DamageResolutionPipeline {
 
         context.currentStage = ResolutionStage.DURABILITY_HEALTH;
         context.totalFinalDamage = total;
-        context.totalHealthDamage = (float) total;
+        if (!preview && context.target() != null && context.level() != null) {
+            commitDurabilityAndHealth(context, total);
+        } else {
+            context.totalHealthDamage = (float) total;
+        }
 
         runStage(context, ResolutionStage.STAGGER, () -> {
-            ImpactSpec impact = context.originalPacket().impact();
-            if (impact != null && context.staggerLevel == null) {
-                context.staggerLevel = impact.level();
-            }
+            staggerCore(context);
         });
-        if (context.staggerLevel != null) {
+        StaggerResolution pendingStagger = context.staggerResolution();
+        if (pendingStagger != null) {
+            if (!preview && pendingStagger.applied() && context.target() != null && context.level() != null) {
+                StaggerRuntime.commit(context.target(), StaggerRuntime.DAMAGE_SOURCE, pendingStagger);
+            }
+            if (pendingStagger.resisted()) {
+                context.flags.add(DamageResultFlags.STAGGER_RESISTED);
+            }
+            if (pendingStagger.knockbackOnly()) {
+                context.flags.add(DamageResultFlags.KNOCKBACK_ONLY);
+            }
+        }
+        if (context.staggerLevel() != null) {
             context.postEvent(new DamageStaggerEvent(context));
         }
 
@@ -259,6 +284,40 @@ public final class DamageResolutionPipeline {
             context.flags.add(DamageResultFlags.ZERO_DAMAGE);
         }
         return finish(context, preview ? ResolutionOutcome.PREVIEW : ResolutionOutcome.SETTLED);
+    }
+
+    private static void staggerCore(ResolutionContext context) {
+        if (context.target() != null && (context.target().isRemoved() || !context.target().isAlive())) {
+            context.pendingStagger = null;
+            context.staggerLevel = null;
+            return;
+        }
+        ImpactSpec impact = context.originalPacket().impact();
+        if (impact == null) {
+            return;
+        }
+        StaggerResolution resolution = StaggerCalculator.calculate(impact,
+                context.request().targetInput().statModifiers());
+        context.pendingStagger = resolution;
+        context.staggerLevel = resolution.hardStagger() ? resolution.level() : null;
+    }
+
+    private static void commitDurabilityAndHealth(ResolutionContext context, int total) {
+        LivingEntity target = context.target();
+        ServerLevel level = context.level();
+        DamagePacket packet = context.originalPacket();
+        DamageSource eventSource = DamageHealthApplier.eventSource(level, packet);
+        if (context.hitPart() != null) {
+            PartAttachment attachment = PartAttachments.get(target);
+            if (attachment != null) {
+                PartAttachment.DamageCommit commit = attachment.commitDamage(context.hitPart(), (float) total,
+                        eventSource);
+                context.stageAfter = commit.stageAfter();
+                context.broken = commit.broken();
+                context.severed = commit.severed();
+            }
+        }
+        context.totalHealthDamage = DamageHealthApplier.applySettledDamage(target, total, packet);
     }
 
     private static HitReceipt finish(ResolutionContext context, ResolutionOutcome outcome) {
@@ -319,11 +378,12 @@ public final class DamageResolutionPipeline {
     }
 
     private static void defenseCore(ResolutionContext context) {
+        double physicalMultiplier = context.physicalDefenseMultiplier();
         for (ResolutionChannel channel : context.channelList()) {
             double amount = channel.currentDamage();
             if (!skipsMitigation(channel) && channel.kind() == DamageChannelKind.PHYSICAL
                     && !channel.hasFlagInternal(DamageFlag.IGNORE_DEFENSE)) {
-                amount *= DefenseMath.defenseMultiplier(context.effectiveDefense());
+                amount *= physicalMultiplier;
             }
             requireFinite(amount, "defense step", channel.channelId());
             channel.setCurrentDamageCore(amount);
@@ -337,8 +397,9 @@ public final class DamageResolutionPipeline {
             if (!skipsMitigation(channel) && channel.kind() == DamageChannelKind.ELEMENTAL
                     && !channel.hasFlagInternal(DamageFlag.IGNORE_RESISTANCE)) {
                 ResourceLocation elementId = channel.elementId();
-                double resistance = elementId == null ? 0.0D : context.effectiveResistance(elementId);
-                amount *= DefenseMath.resistanceMultiplier(resistance);
+                if (elementId != null) {
+                    amount *= context.resistanceMultiplier(elementId);
+                }
             }
             requireFinite(amount, "resistance step", channel.channelId());
             channel.setCurrentDamageCore(amount);
@@ -347,11 +408,11 @@ public final class DamageResolutionPipeline {
     }
 
     private static void damageModifierCore(ResolutionContext context) {
+        List<top.matcha.somatics.api.modifier.ModifierEntry> damageTaken = context.request().targetInput()
+                .damageTakenModifiers();
         for (ResolutionChannel channel : context.channelList()) {
-            List<ModifierEntry> matched = ModifierChain.collectForChannel(
-                    context.request().targetInput().damageTakenModifiers(), channel.kind(), channel.channelId(),
-                    channel.elementId());
-            double amount = ModifierChain.apply(channel.currentDamage(), matched);
+            double amount = ModifierChain.applyForChannel(channel.currentDamage(), damageTaken, channel.kind(),
+                    channel.channelId(), channel.elementId());
             requireFinite(amount, "damage modifier step", channel.channelId());
             amount = Math.max(0.0D, amount);
             channel.setCurrentDamageCore(amount);

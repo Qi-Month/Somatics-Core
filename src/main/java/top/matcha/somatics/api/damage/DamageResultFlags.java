@@ -23,6 +23,10 @@ public final class DamageResultFlags {
     public static final ResourceLocation CANCELLED = id("cancelled");
     /** 目标不可用. */
     public static final ResourceLocation TARGET_UNAVAILABLE = id("target_unavailable");
+    /** 本次冲击硬直被霸体或硬直抗性完全抵消. */
+    public static final ResourceLocation STAGGER_RESISTED = id("stagger_resisted");
+    /** 本次冲击只施加击退冲量, 未产生硬直条目. */
+    public static final ResourceLocation KNOCKBACK_ONLY = id("knockback_only");
 
     private DamageResultFlags() {
     }

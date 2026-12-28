@@ -137,6 +137,18 @@
 - 具体状态(例如异常状态与特殊硬直)的定义, 触发条件, 时长, 数值与效果由使用方提供; 本库只通过状态注册与状态事件暴露扩展点.
 - 库负责状态计时, 进入/退出/tick 事件, 取消进入, 同步到客户端与写入宿主 PersistentData.
 
+### 实现口径（2026-12-29 第 6 步落地）
+
+- **范围与定义**：只实现通用状态注册/账本/计时/事件/同步/持久化，不预注册具体状态、不内置效果、不提供通用光环 API；`EntityStateDefinition` 仅含 `defaultDurationTicks`。
+- **时长校验**：只接受 `-1`（永久）或非负整数；小于 `-1` 抛 `IllegalArgumentException`；`0` 与 `1` 都在当前服务端 tick 末到期；`N>=1` 生效 N 个服务端 tick。
+- **API**：`EntityStateApi.add/remove/clear/has/getRemainingTicks/getActiveStates`。`getRemainingTicks` 返回 `OptionalInt`（不存在为空，永久 -1）；`getActiveStates` 返回按首次加入顺序的不可变 Map；`clear` 返回移除数量并按顺序逐个发布 `REMOVED_BY_API` 退出事件，监听者期间新加入的状态保留。客户端只读，写操作抛 `IllegalStateException`。
+- **事件补充**：不提供独立刷新事件；重复添加只刷新时长且保持首次加入顺序。进入事件取消时不进入账本、不参与 tick、不持久化、不同步；事件改写后的时长作为初始时长。退出原因枚举只有 `DURATION_EXPIRED` 与 `REMOVED_BY_API`；死亡、销毁、离开世界、停服、读档过滤等内部清理静默，不发布退出事件。
+- **tick 与重入**：`EntityStateRuntime` 在 `ServerTickEvent` END 统一推进（非 LivingEntity.tick mixin）。每轮从稳定快照开始，先发布 `EntityStateTickEvent`（携带扣减前剩余值），事件返回后仅当条目版本未变才扣减或到期。监听者本轮移除的状态不再重复处理到期；本轮刷新的状态本轮不扣减；本轮新增的状态下一 tick 才接收 tick 事件；目标与状态均按首次加入顺序处理。
+- **持久化**：写入宿主 `PersistentData` 的 `somatics_core:entity_states`（version 1 + 有序 states 列表），加入/刷新/移除/清空/倒计时变化/到期时更新；`LivingEntityStateMixin` 在 `readAdditionalSaveData` TAIL 恢复。未注册 id、重复项、非法时长与损坏数据静默丢弃并重写干净条目。剩余时长在未 tick 时冻结；离开世界只清内存、保留持久化；重载/重登/跨维度恢复且不发进入事件；死亡静默清空并移除持久化记录，玩家重生不继承；停服清空内存。
+- **同步**：仍复用唯一 `SimpleChannel`（协议版本 2），新增实体状态完整快照消息（id 1，有序 id→remainingTicks，最多 4096 条）。变更时立即向追踪者/自身发送快照，追踪开始、玩家登录/重生时补发；客户端每 client tick 本地倒计时，永久不变，归零或不存在时移除；服务端为权威，下一次快照覆盖本地估值。主创补充：进入、退出/到期、清空等状态集合发生变化的 tick，在服务端 tick END 合并额外补发一次最终完整快照兜底；刷新由立即快照覆盖。
+- **与其他子系统的关系**：状态使用独立账本与同步通道，不自动绑定护盾、修正器、伤害管线、异常积蓄。状态可广泛影响肉质、出招、派生、护盾等，但具体效果与光环范围由 MotionValue/使用方在状态事件或自身逻辑中调用相应 API/监听并查询 `EntityStateApi` 实现；本库不会在状态退出时自动清理同名来源的护盾或修正器。
+- 详细实现说明与验证记录见 [entity_state_system.md](entity_state_system.md)。
+
 ## 玩家状态值
 
 - 玩家状态值是一类可注册的数值型状态, 例如耐力, 翔虫等; 本库不内置任何具体状态值, 具体状态值由使用方注册.
@@ -165,12 +177,13 @@
 - 怪物战斗阶段查询与修正 API (CombatPhaseApi / EnrageApi): 阶段 id 与进入/退出条件(计数器阈值, 总血阈值, 状态, 手动触发), 当前阶段查询与切换事件, 阶段修正表(伤害/耐性/异常阈值/硬直/速度由使用方注册; 不提供部位肉质动态修正), 对外只读查询.
 
 ### 弹刀
-- 由攻击方斩味与受击方肉质比较触发弹刀判定; 弹刀时的伤害减少与硬直结果由本库结算; 弹刀结果回执给攻击方; 心眼等攻击方修正留在 MotionValue.
+- 弹刀后的攻击方反震硬直、弹刀动作与斩味消耗属于攻击动作, 归 MotionValue; 本库不实现弹刀规则表或攻击侧硬直结果（2026-12-29 第 7 步 P7-2 裁定, 详见 MotionValue design.md）。本库保留 `DeflectionSpec` 输入、DEFLECTION 阶段、`DamageDeflectedEvent` 与回执 `deflected` 标志/`markDeflected()` 作为跨库接口; 心眼等攻击方修正留在 MotionValue.
 
 ### 受击硬直, 抗性与霸体/无敌帧
-- 冲击5级(打断/后仰/坐倒/击倒/击飞)的攻击源参数由攻击方输出; 本库执行受击硬直, 硬直位移, 以及气绝/睡眠/麻痹等特殊硬直与异常状态.
-- 咆哮/风压/震击的抗性判定与抗性修正; 霸体等级比较(冲击等级不高于霸体等级时不被该冲击打断, 高于时正常生效); 受身/起身无敌帧等受击响应.
-- 特殊硬直与异常状态接入本库状态系统; 具体状态与数值由使用方注册.
+- 冲击5级(打断/后仰/坐倒/击倒/击飞)的攻击源参数由攻击方输出; 本库执行受击硬直条目、硬直位移与霸体/抗性结算, 详见 [stagger_system.md](stagger_system.md).
+- 冲击类型由 `ImpactTypeRegistry` 可扩展注册: 内置物理与咆哮/风压/震击, 任意特殊硬直（包括气绝/睡眠/麻痹类硬直、自定义怪物硬直）由使用方注册类型并进入统一 STAGGER 账本; 气绝/睡眠/麻痹等持续状态效果与光环仍可由使用方注册到通用实体状态系统.
+- 霸体等级比较(冲击等级不高于霸体等级时不被该冲击打断, 高于时正常生效); 硬直抗性按比例缩放时长与击退; 多硬直共存按类型优先级与冲击等级排序; 具体状态与数值由使用方注册.
+- 受身/起身无敌帧由使用方基于通用实体状态与受击事件编排; 本库提供硬直查询/清除、事件与处理期改写接口, 不内置无敌帧时间轴（P7-8）.
 
 ### 受击事件与最终伤害回执
 - 受击接收, 减伤计算前后可取消/可改写事件, 最终伤害, 部位命中与破坏, 弹刀等受击侧结果事件.
@@ -184,16 +197,17 @@
 - DefenseModifierApi / DamageTakenModifierApi: 对防御力, 实体级属性耐性, 异常阈值/抗性, 硬直抗性等非部位索引表类的受击侧数值提供固定值/百分比/乘区/覆盖修正; 含作用对象, 来源唯一标识, 优先级与顺序, 叠加/互斥/到期, 统一收集与只读查询生效值.
 
 ### 受击结算管线
-- DamageResolutionPipeline(2026-12-28 定稿, 详见 [damage_resolution_pipeline.md](damage_resolution_pipeline.md)): 固定阶段顺序 RECEIVE -> DEDUPLICATE -> HITZONE -> DEFENSE -> ELEMENT_RESISTANCE -> DAMAGE_MODIFIER -> DEFLECTION -> SHIELD -> FINAL_DAMAGE -> DURABILITY_HEALTH -> STAGGER -> ACCUMULATION -> PART_BREAK -> RECEIPT; 每阶段可注册处理器与事件; 仅在 FINAL_DAMAGE 提交前可取消/改写, 提交后不可取消; 接收 MotionValue 的受击响应/动作判定结果; 格挡/防御等已归 MotionValue, 见切/GP/精确闪避/相杀等窗口边界以 S7-R 裁定为准. 原 SHIELD_ABSORB 阶段随护盾模型修订更名为 SHIELD（第 4 步已在管线代码中实现纯计算/回执/事件框架, 本体部位与生命提交留第 5 步）.
+- DamageResolutionPipeline(2026-12-28 定稿, 详见 [damage_resolution_pipeline.md](damage_resolution_pipeline.md)): 固定阶段顺序 RECEIVE -> DEDUPLICATE -> HITZONE -> DEFENSE -> ELEMENT_RESISTANCE -> DAMAGE_MODIFIER -> DEFLECTION -> SHIELD -> FINAL_DAMAGE -> DURABILITY_HEALTH -> STAGGER -> ACCUMULATION -> PART_BREAK -> RECEIPT; 每阶段可注册处理器与事件; 仅在 FINAL_DAMAGE 提交前可取消/改写, 提交后不可取消; 接收 MotionValue 的受击响应/动作判定结果; 格挡/防御等已归 MotionValue, 见切/GP/精确闪避/相杀等窗口边界以 S7-R 裁定为准. 原 SHIELD_ABSORB 阶段随护盾模型修订更名为 SHIELD（第 4 步已实现纯计算/回执/事件框架；第 5 步 2026-12-28 已完成运行期本体部位耐久/破坏事件/生命提交、原版 DamageSource/AbstractArrow 适配与护盾 AABB 路由；第 7 步 2026-12-29 已完成 STAGGER 阶段的可扩展冲击类型、霸体/抗性、多硬直优先级、运行期提交与同步；积蓄/部位破坏后处理留后续步骤）。性能口径：每 hit 通常至多 1 物理 + 1 属性通道，管线上下文预计算一次物理防御倍率与本次出现元素的耐性倍率（物理 3 通道共用、属性 5 通道共用），修正器链提供 0/1 匹配免分配快速路径并保留通用循环。
 - 防御力/属性耐性: 本库独立属性作基础值(默认 0, 五种元素耐性范围 -100..100) + 修正器链; 物理伤害按 100/(100+D) 减免, 属性伤害按 clamp((100-R)/100,0,2) 减免; 固定/百分比总血通道跳过肉质、防御、耐性, 但仍受受伤修正. 最终按通道以 double 计算后四舍五入取整, 正伤害每通道至少 1 点, 除非该通道严格为 0. 护盾不参与本体逐通道数值内核.
-- 承伤数据: 部位肉质/阶段覆盖归 BodyPartDefinition/BreakStage; 破坏规则归 PartBreakRule; 异常/气绝/减气/骑乘/胆怯等阈值与抗性归 CombatCounterRegistry; 冲击与霸体归 STAGGER; 阶段修正归 CombatPhaseApi; 具体怪物数值与规则均由使用方注册. 回执字段、入口适配、与现有 PartState/PartBreakEvent 的提交顺序见定稿文档.
+- 承伤数据: 部位肉质/阶段覆盖归 BodyPartDefinition/BreakStage; 破坏规则归 PartBreakRule; 异常/气绝/减气/骑乘/胆怯等阈值与抗性归 CombatCounterRegistry（第 8 步）; 冲击类型、霸体、硬直抗性、多硬直优先级与执行归 STAGGER（第 7 步已落地）; 阶段修正归 CombatPhaseApi; 具体怪物数值与规则均由使用方注册. 回执字段、入口适配、与现有 PartState/PartBreakEvent 的提交顺序见定稿文档.
 
 ### 护盾/屏障（2026-12-28 主创裁定修订）
 原“按优先级逐通道吸收伤害的护盾池”草案已废弃; 护盾分为两类, 一个怪物同一时刻最多只有一层护盾, 转状态或被打碎即移除:
-- **免伤屏障（ShieldType.IMMUNITY）**: 匹配的整次受击直接无效——伤害, 冲击硬直, 异常/积蓄, 本体部位耐久与本体血量全部不生效; 无耐久, 不会被命中消耗, 由持续时间或所属状态退出移除. 2026-12-28 裁定 (B1): 炎王龙火缠、麒麟雷缠是怪物状态产生的护盾, 实际 ShieldFilter 为 `ALL`——完全免疫箭矢、弹药与近战攻击, 包括属性伤害也完全无效; 免伤屏障语义上等价于全伤害肉质 0、属性吸收 0, 没有肉质表与耐久. 钢龙黑风只拦箭矢（包括弩的弹药）, 用 IMMUNITY + ShieldFilter(attackForms = PROJECTILE, attackTraits 按 MotionValue 注册的共用箭矢/弩弹特性筛选; 本库不硬编码特性 id) 表达. 原“直接弹开箭矢的护盾”并入此类: 命中投射物时由 ImmunityShieldSpec.projectileDisposition 给出 KILL(直接移除) 或 DROP(坠落), 表现均为未击中, 且弹射物之后不再命中任何实体; 本库只做判定、给出处置决定并发布 `ShieldRicochetEvent`, 实际实体操作由后续投射物执行层完成.
+- **免伤屏障（ShieldType.IMMUNITY）**: 匹配的整次受击直接无效——伤害, 冲击硬直, 异常/积蓄, 本体部位耐久与本体血量全部不生效; 无耐久, 不会被命中消耗, 由持续时间或所属状态退出移除. 2026-12-28 裁定 (B1): 炎王龙火缠、麒麟雷缠是怪物状态产生的护盾, 实际 ShieldFilter 为 `ALL`——完全免疫箭矢、弹药与近战攻击, 包括属性伤害也完全无效; 免伤屏障语义上等价于全伤害肉质 0、属性吸收 0, 没有肉质表与耐久. 钢龙黑风只拦箭矢（包括弩的弹药）, 用 IMMUNITY + ShieldFilter(attackForms = PROJECTILE, attackTraits 按 MotionValue 注册的共用箭矢/弩弹特性筛选; 本库不硬编码特性 id) 表达. 原“直接弹开箭矢的护盾”并入此类: 命中投射物时由 ImmunityShieldSpec.projectileDisposition 给出 KILL(直接移除) 或 DROP(坠落), 表现均为未击中, 且弹射物之后不再命中任何实体; 本库只做判定、给出处置决定并发布 `ShieldRicochetEvent`, 第 5 步已落地原版 `AbstractArrow` 家族的执行器（KILL 直接丢弃；DROP 生成可拾取掉落物后丢弃）与移动前耐久护盾 AABB 扫掠；MotionValue 投射物仍由 MotionValue 依据回执执行.
 - **耐久护盾部位（ShieldType.DURABILITY）**: 怪物在指定状态下额外生成的受击部位, 拥有自己的碰撞箱（boxCount + ShieldPositioner 世界空间 AABB）、自己的肉质/属性吸收表（hitzones, 键为伤害类型标签, 0..100, 缺省 100, 旧 5 参构造保留）与耐久池（maxDurability / remainingDurability, double）. 裁定 A1(B): 护盾受击按标准数值流程计算——护盾肉质 → 宿主防御/耐性 → 宿主受伤修正 → 每通道最终整数取整 → 各通道整数之和即护盾受击值（ShieldResolver.calculateDurabilityDamage; FIXED/PERCENT_MAX_HEALTH 跳过护盾肉质/防御/耐性但参与受伤修正）; 以该整数和扣护盾耐久. 裁定 A2(A): 命中该部位只扣护盾耐久, 不扣本体血量, 不扣本体部位耐久, 不向本体传导冲击硬直或异常积蓄; 耐久归零即被打碎并移除, 过量伤害不转嫁. 波衣龙液纱属此类. 贯通弹/贯通箭矢是攻击侧投射物的几何穿透: 沿弹道可先后/同时命中液纱碰撞箱（1–2 次命中, 每次按护盾肉质扣液纱耐久）并穿透到下方本体碰撞箱另行结算; 不是护盾侧的“特性穿透/无视护盾”规则, 也不再把护盾视为吸收本击伤害的池.
-- **黑风近战范围龙风压**: 钢龙黑风在近战攻击范围内向玩家施加龙风压使其无法攻击, 属于状态/光环效果与怪物招式行为（后续通用实体状态系统与 MotionValue/使用方承载）, 不归护盾判定 API; 护盾 API 只负责“箭矢被拦下且不再命中任何实体”.
-- **实现（第 3–4 步，2026-12-28）**: `top.matcha.somatics.api.shield` 提供 ShieldType, ShieldFilter（channels/kinds/elements/damageTypeTags/attackForms/attackTraits）, ProjectileDisposition, ShieldPositioner, ShieldSpec（ImmunityShieldSpec / DurabilityShieldSpec 封闭接口; DurabilityShieldSpec 增加 hitzones 与旧 5 参重载）, ShieldState（ImmunityShieldState / DurabilityShieldState）, ImmunityResolution, DurabilityHitResult, ShieldResolver（纯 Java 免伤判定、calculateDurabilityDamage 护盾肉质计算、耐久扣除）, DamageShieldApi, 以及五个通知型不可取消服务端事件 `ShieldCreatedEvent`（addShield 成功后）/ `ShieldHitEvent`（扣耐久后）/ `ShieldBrokenEvent`（打碎后）/ `ShieldExpiredEvent`（时长到期移除后）/ `ShieldRicochetEvent`（免伤屏障拦截投射物, 原拟 ShieldProjectileDeflectedEvent 改名）. `top.matcha.somatics.common.shield` 提供单层 ShieldStore（tick() 返回到期记录）与 ShieldRuntime（按标准自动订阅: 服务端 tick END 到期并发布 ShieldExpiredEvent, 离开世界/停服清理, 已接入 SomaticsCore）. `DamagePacket` 新增 attackForm(AttackForm) 与 attackTraits(ResourceLocation 集合), 旧构造保留并缺省 UNSPECIFIED/空集. 全通道带 IGNORE_SHIELD 的命中透传护盾; 显式耐久护盾目标全通道带该标志时不结算到护盾（回执 INVALIDATED + shield_bypassed）; 免伤屏障按整击匹配（任一通道满足通道级条件即整击无效）. 第 4 步管线 `DamageResolutionPipeline` 已接入 SHIELD 阶段、护盾回执字段、护盾事件与显式入口 `DamageResolver.resolveShieldHit/previewShieldHit`（纯 Java: DamagePipelineRequest.shieldHit）; 运行期耐久护盾命中会把耐久变化提交 ShieldStore. 当前仍为内存态; 实体级碰撞命中路由、投射物 KILL/DROP 实际执行、本体部位/生命提交、网络同步与持久化随后续步骤接入.
+- **黑风近战范围龙风压**: 钢龙黑风在近战攻击范围内向玩家施加龙风压使其无法攻击, 属于状态/光环效果与怪物招式行为（由通用实体状态系统承载状态存储/计时, MotionValue/使用方在状态事件中实现范围与效果）, 不归护盾判定 API; 护盾 API 只负责“箭矢被拦下且不再命中任何实体”.
+- **实现（第 3–5 步，2026-12-28）**: `top.matcha.somatics.api.shield` 提供 ShieldType, ShieldFilter（channels/kinds/elements/damageTypeTags/attackForms/attackTraits）, ProjectileDisposition, ShieldPositioner, ShieldSpec（ImmunityShieldSpec / DurabilityShieldSpec 封闭接口; DurabilityShieldSpec 增加 hitzones 与旧 5 参重载）, ShieldState（ImmunityShieldState / DurabilityShieldState）, ImmunityResolution, DurabilityHitResult, ShieldResolver（纯 Java 免伤判定、calculateDurabilityDamage 护盾肉质计算、耐久扣除）, DamageShieldApi, 以及五个通知型不可取消服务端事件 `ShieldCreatedEvent`（addShield 成功后）/ `ShieldHitEvent`（扣耐久后）/ `ShieldBrokenEvent`（打碎后）/ `ShieldExpiredEvent`（时长到期移除后）/ `ShieldRicochetEvent`（免伤屏障拦截投射物, 原拟 ShieldProjectileDeflectedEvent 改名）. `top.matcha.somatics.common.shield` 提供单层 ShieldStore（tick() 返回到期记录）与 ShieldRuntime（按标准自动订阅: 服务端 tick END 到期并发布 ShieldExpiredEvent, 离开世界/停服清理, 已接入 SomaticsCore）. `DamagePacket` 新增 attackForm(AttackForm) 与 attackTraits(ResourceLocation 集合), 旧构造保留并缺省 UNSPECIFIED/空集. 全通道带 IGNORE_SHIELD 的命中透传护盾; 显式耐久护盾目标全通道带该标志时不结算到护盾（回执 INVALIDATED + shield_bypassed）; 免伤屏障按整击匹配（任一通道满足通道级条件即整击无效）. 第 4 步管线 `DamageResolutionPipeline` 已接入 SHIELD 阶段、护盾回执字段、护盾事件与显式入口 `DamageResolver.resolveShieldHit/previewShieldHit`（纯 Java: DamagePipelineRequest.shieldHit；第 5 步起运行期先提交耐久再发布护盾事件，并由 `VanillaDamageAdapter`/`VanillaProjectileAdapter`/`AbstractArrowMixin`/`LivingEntityPartsMixin` 接入原版来源映射、AOE 最近部位、护盾碰撞箱路由与箭矢 KILL/DROP，死亡时静默清空护盾；详见 damage_resolution_pipeline.md 4.7）.
+  护盾账本当前仍为内存态; 网络同步与持久化留原第 9 步（现第 4 项），实体级碰撞命中路由、投射物 KILL/DROP 实际执行与本体部位/生命提交已在第 5 步完成.
 
 ### 捕获判定与捕获值
 - CaptureApi: 捕获条件注册(总血比例阈值, 允许的控制状态/陷阱标签, 所需麻醉积蓄), 麻醉积蓄, isCapturable/getCaptureProgress, tryCapture/失败/解除, 捕获事件与回执; 奖励由使用方处理.
@@ -418,8 +432,8 @@ CaptureApi.tryCapture(LivingEntity entity, @Nullable Player source); // -> boole
 - 部位: mixin 接管 isMultipartEntity 与 getParts, 按注册的类型返回对应的部位实体.
 - 命中入口: 部位实体的 hurt.
 - 结算去重表挂在宿主上, 宿主 tick 结束时清空.
-- 状态计时: mixin 挂在 LivingEntity.tick.
-- 状态系统: 通用计时与管理实现; 不预注册具体状态.
+- 实体状态计时: 服务端 ServerTickEvent END 统一推进; `LivingEntityStateMixin` 仅挂 `readAdditionalSaveData` TAIL 恢复持久化状态.
+- 状态系统: 通用注册/计时/事件/同步/持久化已实现; 不预注册具体状态, 客户端本地倒计时并以服务端完整快照为权威.
 - 玩家状态值: 通用注册, 数值存储, 查询与修改, 事件与同步实现; 不预注册具体状态值.
 - 网络同步使用一个 SimpleChannel.
 - 残肢由 lib 在其被破坏部位的原位置生成.

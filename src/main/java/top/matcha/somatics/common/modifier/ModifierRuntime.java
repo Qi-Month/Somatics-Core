@@ -3,13 +3,14 @@ package top.matcha.somatics.common.modifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import top.matcha.somatics.SomaticsCore;
 
 /**
- * 本库修正器的运行期账本与服务端维护钩子（tick 末到期推进, 实体离开世界/服务器停止时清理）.
+ * 本库修正器的运行期账本与服务端维护钩子（tick 末到期推进, 实体死亡/离开世界/服务器停止时清理）.
  *
  * <p>只在服务端权威侧使用. 当前阶段仅内存存储；随实体保存与网络同步在后续步骤补全.</p>
  */
@@ -51,6 +52,21 @@ public final class ModifierRuntime {
 		}
 		DEFENSE_STORE.tick();
 		DAMAGE_TAKEN_STORE.tick();
+	}
+
+	/**
+	 * 宿主死亡时立即清空其全部修正器（不发布事件）.
+	 *
+	 * @param event Forge 实体死亡事件
+	 */
+	@SubscribeEvent
+	public static void onLivingDeath(LivingDeathEvent event) {
+		LivingEntity entity = event.getEntity();
+		if (entity.level().isClientSide) {
+			return;
+		}
+		DEFENSE_STORE.clearTarget(entity.getUUID());
+		DAMAGE_TAKEN_STORE.clearTarget(entity.getUUID());
 	}
 
 	/**

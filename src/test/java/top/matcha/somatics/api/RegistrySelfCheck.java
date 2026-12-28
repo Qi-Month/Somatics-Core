@@ -4,16 +4,22 @@ import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import top.matcha.somatics.api.damage.DamageCalculatorChecks;
 import top.matcha.somatics.api.damage.DamageChannelChecks;
+import top.matcha.somatics.api.damage.DamageFastPathChecks;
 import top.matcha.somatics.api.damage.DamagePipelineChecks;
+import top.matcha.somatics.api.damage.VanillaDamageAdapterChecks;
 import top.matcha.somatics.api.modifier.ModifierChecks;
 import top.matcha.somatics.api.parts.BodyPartChecks;
 import top.matcha.somatics.api.parts.HitzoneChecks;
 import top.matcha.somatics.api.playerstate.PlayerStateValueChecks;
 import top.matcha.somatics.api.shield.ShieldChecks;
 import top.matcha.somatics.api.shield.ShieldDurabilityChecks;
+import top.matcha.somatics.api.stagger.StaggerChecks;
+import top.matcha.somatics.api.state.EntityStateChecks;
 import top.matcha.somatics.common.modifier.ModifierStoreChecks;
 import top.matcha.somatics.common.parts.PartStateChecks;
 import top.matcha.somatics.common.shield.ShieldStoreChecks;
+import top.matcha.somatics.common.stagger.StaggerStoreChecks;
+import top.matcha.somatics.common.state.EntityStateStoreChecks;
 
 /**
  * 注册层自检入口：运行 gradlew registryCheck 即可执行, 不需要启动游戏.
@@ -45,6 +51,12 @@ public final class RegistrySelfCheck {
         int shieldDurabilityChecks = ShieldDurabilityChecks.run();
         int shieldStoreChecks = ShieldStoreChecks.run();
         int pipelineChecks = DamagePipelineChecks.run();
+        int fastPathChecks = DamageFastPathChecks.run();
+        int vanillaAdapterChecks = VanillaDamageAdapterChecks.run();
+        int entityStateChecks = EntityStateChecks.run();
+        int entityStateStoreChecks = EntityStateStoreChecks.run();
+        int staggerChecks = StaggerChecks.run();
+        int staggerStoreChecks = StaggerStoreChecks.run();
         System.out.println("[registry-check] damage channels: " + damageChecks + " checks passed");
         System.out.println("[registry-check] hitzones: " + hitzoneChecks + " checks passed");
         System.out.println("[registry-check] body parts: " + partChecks + " checks passed");
@@ -57,10 +69,17 @@ public final class RegistrySelfCheck {
         System.out.println("[registry-check] shield durability: " + shieldDurabilityChecks + " checks passed");
         System.out.println("[registry-check] shield store: " + shieldStoreChecks + " checks passed");
         System.out.println("[registry-check] damage pipeline: " + pipelineChecks + " checks passed");
+        System.out.println("[registry-check] damage fast path: " + fastPathChecks + " checks passed");
+        System.out.println("[registry-check] vanilla damage adapter: " + vanillaAdapterChecks + " checks passed");
+        System.out.println("[registry-check] entity states: " + entityStateChecks + " checks passed");
+        System.out.println("[registry-check] entity state store: " + entityStateStoreChecks + " checks passed");
+        System.out.println("[registry-check] stagger: " + staggerChecks + " checks passed");
+        System.out.println("[registry-check] stagger store: " + staggerStoreChecks + " checks passed");
         System.out.println("[registry-check] OK, total "
                 + (damageChecks + hitzoneChecks + partChecks + playerChecks + stateChecks
                 + modifierChecks + modifierStoreChecks + calculatorChecks + shieldChecks
-                + shieldDurabilityChecks + shieldStoreChecks + pipelineChecks)
+                + shieldDurabilityChecks + shieldStoreChecks + pipelineChecks + fastPathChecks + vanillaAdapterChecks
+                + entityStateChecks + entityStateStoreChecks + staggerChecks + staggerStoreChecks)
                 + " checks passed");
     }
 }

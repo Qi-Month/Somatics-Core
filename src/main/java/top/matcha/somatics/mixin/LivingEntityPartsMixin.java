@@ -1,5 +1,7 @@
 package top.matcha.somatics.mixin;
 
+import java.util.Optional;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.entity.PartEntity;
 import org.jetbrains.annotations.Nullable;
@@ -8,7 +10,9 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import top.matcha.somatics.api.parts.BodyPartRegistry;
+import top.matcha.somatics.common.damage.VanillaDamageAdapter;
 import top.matcha.somatics.common.parts.PartAttachment;
 import top.matcha.somatics.common.parts.PartHost;
 
@@ -67,7 +71,22 @@ public abstract class LivingEntityPartsMixin implements PartHost {
     }
 
     /**
-     * 宿主 tick 末尾刷新碰撞箱位置, 并清空本 tick 的受击去重表.
+     * 接管有注册部位宿主的原版 LivingEntity.hurt 攻击类来源：按最近部位/护盾路由进入统一管线；
+     * 内部已结算伤害、环境持续伤害与无部位实体不拦截, 交由原版处理.
+     */
+    @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
+    private void somatics$interceptVanillaHurt(DamageSource source, float amount,
+                                               CallbackInfoReturnable<Boolean> cir) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        Optional<Boolean> handled = VanillaDamageAdapter.interceptLivingHurt(self, source, amount);
+        if (handled.isPresent()) {
+            cir.setReturnValue(handled.get());
+            cir.cancel();
+        }
+    }
+
+    /**
+     * 宿主 tick 末尾刷新碰撞箱位置.
      */
     @Inject(method = "tick", at = @At("TAIL"))
     private void somatics$tickParts(CallbackInfo ci) {

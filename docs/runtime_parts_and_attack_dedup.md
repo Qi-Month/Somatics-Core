@@ -243,6 +243,6 @@ MotionValue 目前仍无攻击碰撞/动作实例运行时代码；其 design.md
 
 - 完整受击结算管线：DamageResolver/DamagePacket/HitReceipt、防御力/属性耐性/弹刀/硬直/异常积蓄/护盾/捕获等。
 - 完整受击结算管线：DamageResolver/DamagePacket/HitReceipt、防御力/属性耐性/弹刀/硬直/异常积蓄/护盾/捕获等。
-- 遗体实体类型与清理规则（open issue 9）；残肢生成的动量/朝向/继承（open issue 7）；通用实体状态系统。
+- 遗体实体类型与清理规则（open issue 9）；残肢生成的动量/朝向/继承（open issue 7）；通用实体状态系统（已于 2026-12-29 原第 6 步实现，见 [entity_state_system.md](entity_state_system.md)）。
 - 客户端同步的实机联调（SimpleChannel 收发、重连、重载）、客户端位置回调差异处理（open issue 11）、渲染部分 tick 位置（当前位置回调按 tick 整数时刻）。
 - MotionValue：按第九节把攻击段实例与已格挡玩家集合纳入攻击碰撞/格挡反应设计，并补设计条款与实现。

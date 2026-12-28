@@ -86,7 +86,7 @@ PlayerStateValueRegistry.register(
 | --- | --- | --- |
 | `hunter...SharedStamina` / `SharedStaminaModifiers` / `SharedStaminaSync` / `ClientStamina` | 硬编码的单一浮点体力：PersistentData 键 `longsword_shared_stamina`；上限由食物条与 `FieldSupplies.staminaBonus` 算出；`commit` 只提交本次增量防止旧副本覆盖；技能/状态修正即时采样；客户端同步带上次值缓存去重；`PlayerEvent.Clone` 非死亡保留、死亡清除。 | 这是具体状态值的实现，不是可注册轮子；新设计明确不内置耐力，且玩家状态值以整数存储。本轮只迁移"定义 + 注册表"；服务端权威、增量提交、同步去重与 clone 语义留到运行期轮次。原浮点与食物/技能公式不迁移。 |
 | `huntlib.api.Wirebugs` / `WirebugProfile` / `WirebugSync` / `WirebugSlots` / `WirebugUnlock` | 翔虫使用 Forge Capability（`huntlib:wirebugs`）存 `permanentWirebugs`、`CooldownPool`、`rechargeRate`、`wildWirebugUntil`；技能/冰异常通过静态回调注入；时间取主世界 gameTime；同步走自定义封包。 | 同样是具体状态值实现。新设计由使用方注册 id + 初始值/基础上限，后续运行期用统一整数存储与修正器替代 Capability 与硬编码；本轮未迁移翔虫、冷却池或封包。 |
-| `hunter.common.status.State` / `StateRules` / `StatusLib` | 硬编码枚举状态目录（攻击提升、各种异常等）配集中规则执行。 | 属（实体）状态系统而非玩家状态值；新设计改为通用注册且不预注册，本轮未实现。 |
+| `hunter.common.status.State` / `StateRules` / `StatusLib` | 硬编码枚举状态目录（攻击提升、各种异常等）配集中规则执行。 | 属（实体）状态系统而非玩家状态值；新设计改为通用注册且不预注册。当时只做注册层；通用实体状态运行期已于 2026-12-29 原第 6 步实现（见 entity_state_system.md），具体状态与效果仍由使用方注册和实现。 |
 
 ### 3.3 结论
 
@@ -114,6 +114,6 @@ PlayerStateValueRegistry.register(
 ## 五、尚未实现与仍待裁定
 
 - 部位运行期：`BodyPartEntity`、mixin 接管 `isMultipartEntity`/`getParts`、位置每 tick 刷新、`hurt` 命中入口与去重、阶段推进、`PartBreakEventPre/Post`、残肢生成、同步与 PersistentData 持久化、`PartRule`/`HitzoneApi`/`PartBreakApi`/`PartStateApi`/`PartBreakRewardRegistry` 等。
-- 通用实体状态系统（计时、进入/退出/tick 事件、持久化）未实现。
+- 通用实体状态系统已于 2026-12-29 原第 6 步实现（计时、进入/退出/tick 事件、取消进入与时长改写、同步、持久化；见 [entity_state_system.md](entity_state_system.md)）；具体状态与光环效果仍由使用方实现。
 - 玩家状态值运行期：`get/set/add/consume/getMax`、固定值/百分比与临时上限修正器（口径见第一节，未实现）、变更事件、SimpleChannel 同步、PersistentData 持久化、玩家死亡/重生/跨维度的数据保留规则。
 - 仍待裁定的既有条目：open issue 2（事件与运行期类最终命名）、open issue 6（EntityType 继承；本轮只做精确查找）、open issue 14 的变更事件字段等剩余细节。

@@ -4,6 +4,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -11,7 +12,7 @@ import top.matcha.somatics.SomaticsCore;
 import top.matcha.somatics.api.shield.ShieldExpiredEvent;
 
 /**
- * 本库护盾账本的运行期维护钩子：服务端 tick 末到期推进, 实体离开世界/服务器停止时清理.
+ * 本库护盾账本的运行期维护钩子：服务端 tick 末到期推进, 实体死亡/离开世界/服务器停止时清理.
  *
  * <p>只在服务端权威侧使用. 当前阶段仅内存存储；随实体保存与网络同步在后续步骤补全.</p>
  */
@@ -45,6 +46,20 @@ public final class ShieldRuntime {
         for (ShieldStore.ExpiredShield expired : STORE.tick()) {
             MinecraftForge.EVENT_BUS.post(new ShieldExpiredEvent(expired.targetId(), expired.spec()));
         }
+    }
+
+    /**
+     * 宿主死亡时立即静默清空其护盾（不发布到期/打碎事件）.
+     *
+     * @param event Forge 实体死亡事件
+     */
+    @SubscribeEvent
+    public static void onLivingDeath(LivingDeathEvent event) {
+        LivingEntity entity = event.getEntity();
+        if (entity.level().isClientSide) {
+            return;
+        }
+        STORE.clearTarget(entity.getUUID());
     }
 
     /**

@@ -13,9 +13,11 @@ import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.eventbus.api.Event;
 import org.jetbrains.annotations.Nullable;
 import top.matcha.somatics.api.modifier.DefenseMath;
+import top.matcha.somatics.api.modifier.ModifierChain;
 import top.matcha.somatics.api.modifier.ModifierEntry;
 import top.matcha.somatics.api.modifier.ModifierKeys;
 import top.matcha.somatics.api.shield.DurabilityShieldSpec;
@@ -23,6 +25,7 @@ import top.matcha.somatics.api.shield.DurabilityShieldState;
 import top.matcha.somatics.api.shield.ProjectileDisposition;
 import top.matcha.somatics.api.shield.ShieldState;
 import top.matcha.somatics.api.shield.ShieldType;
+import top.matcha.somatics.api.stagger.StaggerResolution;
 import top.matcha.somatics.common.parts.BodyPartEntity;
 
 /**
@@ -41,6 +44,9 @@ public final class ResolutionContext {
     private final List<ResolutionChannel> channels;
     private final Map<ResourceLocation, Integer> hitzonePercents;
     private final double effectiveDefense;
+    private final double physicalDefenseMultiplier;
+    private final Map<ResourceLocation, Double> effectiveResistanceByElement;
+    private final Map<ResourceLocation, Double> resistanceMultiplierByElement;
     private final double maxHealth;
     private final @Nullable ResourceLocation partId;
     private final int boxIndex;
@@ -67,6 +73,7 @@ public final class ResolutionContext {
     boolean shieldBypassedNoTarget;
     boolean deflected;
     @Nullable ImpactLevel staggerLevel;
+    @Nullable StaggerResolution pendingStagger;
     final Map<ResourceLocation, Float> accumulations = new LinkedHashMap<>();
     final Set<ResourceLocation> triggeredStates = new LinkedHashSet<>();
     final Set<ResourceLocation> flags = new LinkedHashSet<>();
@@ -93,9 +100,30 @@ public final class ResolutionContext {
         }
         this.hitzonePercents = buildEffectiveHitzoneMap(request);
         this.maxHealth = request.targetInput().maxHealth();
-        this.effectiveDefense = DefenseMath.effectiveDefense(
-                request.targetInput().baseStatValues().getOrDefault(ModifierKeys.DEFENSE, 0.0D),
-                modifiersForStat(request.targetInput().statModifiers(), ModifierKeys.DEFENSE));
+        List<ModifierEntry> statModifiers = request.targetInput().statModifiers();
+        double baseDefense = request.targetInput().baseStatValues().getOrDefault(ModifierKeys.DEFENSE, 0.0D);
+        this.effectiveDefense = DefenseMath.clampDefense(
+                ModifierChain.applyForKey(baseDefense, statModifiers, ModifierKeys.DEFENSE));
+        this.physicalDefenseMultiplier = DefenseMath.defenseMultiplier(this.effectiveDefense);
+        Map<ResourceLocation, Double> effectiveResistance = new LinkedHashMap<>();
+        Map<ResourceLocation, Double> resistanceMultiplier = new LinkedHashMap<>();
+        for (ResolutionChannel channel : channels) {
+            if (channel.kind() != DamageChannelKind.ELEMENTAL) {
+                continue;
+            }
+            ResourceLocation elementId = channel.elementId();
+            if (elementId == null || effectiveResistance.containsKey(elementId)) {
+                continue;
+            }
+            double base = request.targetInput().baseStatValues().getOrDefault(elementId, 0.0D);
+            double clamped = DefenseMath.clampResistance(ModifierChain.applyForKey(base, statModifiers, elementId));
+            effectiveResistance.put(elementId, clamped);
+            resistanceMultiplier.put(elementId, DefenseMath.resistanceMultiplier(clamped));
+        }
+        this.effectiveResistanceByElement = effectiveResistance.isEmpty()
+                ? Map.of() : Collections.unmodifiableMap(effectiveResistance);
+        this.resistanceMultiplierByElement = resistanceMultiplier.isEmpty()
+                ? Map.of() : Collections.unmodifiableMap(resistanceMultiplier);
         this.partId = request.hitPartId();
         this.boxIndex = request.boxIndex();
         this.partTags = request.partTags();
@@ -116,16 +144,6 @@ public final class ResolutionContext {
             map.putAll(request.targetInput().hitzonePercents());
         }
         return Collections.unmodifiableMap(map);
-    }
-
-    private static List<ModifierEntry> modifiersForStat(List<ModifierEntry> statModifiers, ResourceLocation statKey) {
-        List<ModifierEntry> matched = new ArrayList<>();
-        for (ModifierEntry modifier : statModifiers) {
-            if (modifier.key().equals(statKey)) {
-                matched.add(modifier);
-            }
-        }
-        return matched;
     }
 
     void setPublisher(DamageEventPublisher publisher) {
@@ -221,6 +239,15 @@ public final class ResolutionContext {
         return staggerLevel;
     }
 
+    /**
+     * 当前待提交或已计算的硬直结果（STAGGER 阶段与之后可读）.
+     *
+     * @return 硬直计算结果；无有效冲击、被处理器清除或目标已死亡时为 null
+     */
+    public @Nullable StaggerResolution staggerResolution() {
+        return pendingStagger;
+    }
+
     public int totalFinalDamage() {
         return totalFinalDamage;
     }
@@ -233,11 +260,34 @@ public final class ResolutionContext {
         return effectiveDefense;
     }
 
+    /**
+     * 本次命中预计算的物理防御倍率（同一 hit 的斩/打/弹物理通道共用）.
+     *
+     * @return {@code 100 / (100 + D)}
+     */
+    double physicalDefenseMultiplier() {
+        return physicalDefenseMultiplier;
+    }
+
+    /**
+     * 本次命中预计算的属性耐性倍率（仅对本次伤害包内出现过的元素有效）.
+     *
+     * @param elementId 元素 id
+     * @return 耐性倍率；未知元素返回 1.0
+     */
+    double resistanceMultiplier(ResourceLocation elementId) {
+        return resistanceMultiplierByElement.getOrDefault(elementId, 1.0D);
+    }
+
     public double effectiveResistance(ResourceLocation elementId) {
         Objects.requireNonNull(elementId, "elementId");
+        Double cached = effectiveResistanceByElement.get(elementId);
+        if (cached != null) {
+            return cached;
+        }
         double base = request.targetInput().baseStatValues().getOrDefault(elementId, 0.0D);
-        return DefenseMath.effectiveResistance(base,
-                modifiersForStat(request.targetInput().statModifiers(), elementId));
+        return DefenseMath.clampResistance(
+                ModifierChain.applyForKey(base, request.targetInput().statModifiers(), elementId));
     }
 
     public int effectiveHitzone(ResourceLocation channelId) {
@@ -300,15 +350,61 @@ public final class ResolutionContext {
     }
 
     /**
-     * 设置本次硬直等级（仅 STAGGER 阶段处理器可调用；传 null 表示不造成硬直）.
+     * 设置本次硬直等级（仅 STAGGER 阶段处理器可调用；传 null 表示取消本次硬直与击退）.
      *
      * @param level 硬直等级或 null
      */
     public void setStaggerLevel(@Nullable ImpactLevel level) {
-        if (currentStage != ResolutionStage.STAGGER) {
-            throw new UnsupportedOperationException("setStaggerLevel is only allowed in STAGGER stage");
+        ensureStaggerStage();
+        if (level == null) {
+            this.pendingStagger = null;
+            this.staggerLevel = null;
+            return;
+        }
+        if (pendingStagger != null) {
+            this.pendingStagger = pendingStagger.withLevel(level);
+            this.staggerLevel = pendingStagger.hardStagger() ? level : null;
+            return;
         }
         this.staggerLevel = level;
+    }
+
+    /**
+     * 改写本次硬直的最终时长（仅 STAGGER 阶段且存在待提交结果时可用）.
+     *
+     * @param finalTicks 最终硬直 tick 数, >= 0；0 表示只保留当前击退向量
+     */
+    public void setStaggerTicks(int finalTicks) {
+        ensureStaggerStage();
+        if (pendingStagger == null) {
+            throw new IllegalStateException("No pending stagger resolution to modify");
+        }
+        pendingStagger = pendingStagger.withFinalTicks(finalTicks);
+        this.staggerLevel = pendingStagger.hardStagger() ? pendingStagger.level() : null;
+    }
+
+    /**
+     * 改写本次硬直的击退向量（仅 STAGGER 阶段且存在待提交结果时可用）.
+     *
+     * @param knockback 新的击退冲量, 坐标必须有限
+     */
+    public void setStaggerKnockback(Vec3 knockback) {
+        ensureStaggerStage();
+        if (pendingStagger == null) {
+            throw new IllegalStateException("No pending stagger resolution to modify");
+        }
+        Objects.requireNonNull(knockback, "knockback");
+        if (!Double.isFinite(knockback.x) || !Double.isFinite(knockback.y) || !Double.isFinite(knockback.z)) {
+            throw new IllegalArgumentException("knockback must be finite: " + knockback);
+        }
+        pendingStagger = pendingStagger.withKnockback(knockback);
+        this.staggerLevel = pendingStagger.hardStagger() ? pendingStagger.level() : null;
+    }
+
+    private void ensureStaggerStage() {
+        if (currentStage != ResolutionStage.STAGGER) {
+            throw new UnsupportedOperationException("Stagger fields are only mutable in STAGGER stage");
+        }
     }
 
     /**

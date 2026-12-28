@@ -42,10 +42,11 @@ public final class DamageChannelChecks {
 
     private static void registryRules(CheckSupport c) {
         Map<ResourceLocation, DamageChannelDefinition> builtIns = DamageChannelRegistry.getAll();
-        c.equal(8, builtIns.size(), "registry must expose exactly 8 built-in channels initially");
+        c.equal(9, builtIns.size(), "registry must expose exactly 9 built-in channels initially");
         expectBuiltIn(c, DamageChannelRegistry.SLASH, "motion_value", "slash", DamageChannelKind.PHYSICAL);
         expectBuiltIn(c, DamageChannelRegistry.BLUNT, "motion_value", "blunt", DamageChannelKind.PHYSICAL);
         expectBuiltIn(c, DamageChannelRegistry.PROJECTILE, "motion_value", "projectile", DamageChannelKind.PHYSICAL);
+        expectBuiltIn(c, DamageChannelRegistry.GENERIC_PHYSICAL, "somatics_core", "generic_physical", DamageChannelKind.PHYSICAL);
         expectBuiltIn(c, DamageChannelRegistry.FIRE, "somatics_core", "fire", DamageChannelKind.ELEMENTAL);
         expectBuiltIn(c, DamageChannelRegistry.WATER, "somatics_core", "water", DamageChannelKind.ELEMENTAL);
         expectBuiltIn(c, DamageChannelRegistry.THUNDER, "somatics_core", "thunder", DamageChannelKind.ELEMENTAL);
@@ -61,7 +62,7 @@ public final class DamageChannelChecks {
         DamageChannelRegistry.register(customId, custom);
         c.check(DamageChannelRegistry.isRegistered(customId), "custom channel must be registered");
         c.equal(custom, DamageChannelRegistry.get(customId).orElseThrow(), "custom channel must be readable");
-        c.equal(9, DamageChannelRegistry.getAll().size(), "custom channel must appear in snapshot");
+        c.equal(10, DamageChannelRegistry.getAll().size(), "custom channel must appear in snapshot");
         c.equal(DamageChannelRegistry.SLASH, DamageChannelRegistry.getAll().keySet().iterator().next(),
                 "built-in channels must stay at the front of snapshot order");
         c.expectThrows(UnsupportedOperationException.class,

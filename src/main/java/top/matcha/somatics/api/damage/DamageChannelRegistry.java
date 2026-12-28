@@ -9,9 +9,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * 伤害通道的静态注册表, 内置 8 个标准通道, 使用方可注册自定义通道.
+ * 伤害通道的静态注册表, 内置 9 个标准通道, 使用方可注册自定义通道.
  *
- * <p>内置通道：{@code motion_value:slash/blunt/projectile}（物理）与
+ * <p>内置通道：{@code motion_value:slash/blunt/projectile}（物理）、
+ * {@code somatics_core:generic_physical}（原版来源通用物理回退）与
  * {@code somatics_core:fire/water/thunder/ice/dragon}（属性）。通道定义只决定减伤算法类别
  * 与属性 id, 不属于具体怪物数值. 同一 id 重复注册抛 {@link IllegalStateException};
  * 注册表线程安全, 读取无锁, 返回的集合不可变.</p>
@@ -24,6 +25,8 @@ public final class DamageChannelRegistry {
     public static final ResourceLocation BLUNT = ResourceLocation.fromNamespaceAndPath("motion_value", "blunt");
     /** 弹射物理通道 id. */
     public static final ResourceLocation PROJECTILE = ResourceLocation.fromNamespaceAndPath("motion_value", "projectile");
+    /** 原版来源通用物理回退通道 id（2026-12-28 裁定 P5-2 A）. */
+    public static final ResourceLocation GENERIC_PHYSICAL = ResourceLocation.fromNamespaceAndPath("somatics_core", "generic_physical");
     /** 火属性通道 id. */
     public static final ResourceLocation FIRE = ResourceLocation.fromNamespaceAndPath("somatics_core", "fire");
     /** 水属性通道 id. */
@@ -47,6 +50,7 @@ public final class DamageChannelRegistry {
         map.put(SLASH, new DamageChannelDefinition(SLASH, DamageChannelKind.PHYSICAL, null));
         map.put(BLUNT, new DamageChannelDefinition(BLUNT, DamageChannelKind.PHYSICAL, null));
         map.put(PROJECTILE, new DamageChannelDefinition(PROJECTILE, DamageChannelKind.PHYSICAL, null));
+        map.put(GENERIC_PHYSICAL, new DamageChannelDefinition(GENERIC_PHYSICAL, DamageChannelKind.PHYSICAL, null));
         map.put(FIRE, new DamageChannelDefinition(FIRE, DamageChannelKind.ELEMENTAL, FIRE));
         map.put(WATER, new DamageChannelDefinition(WATER, DamageChannelKind.ELEMENTAL, WATER));
         map.put(THUNDER, new DamageChannelDefinition(THUNDER, DamageChannelKind.ELEMENTAL, THUNDER));
