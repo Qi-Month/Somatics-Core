@@ -231,8 +231,8 @@ public class DamagePipelineChecks {
 		nearF(c, 100.0D, fireReceipt.afterResistance(), "fire after resistance -100");
 		nearF(c, 105.0D, fireReceipt.afterModifiers(), "fire after modifiers");
 		c.equal(105, fireReceipt.finalDamage(), "fire final");
-		c.equal(Map.of(ACCUM, 12.5F), receipt.accumulations(), "step4 accumulation placeholder");
-		c.check(receipt.triggeredStates().isEmpty(), "no triggered states in step4");
+		c.check(receipt.accumulations().isEmpty(), "pure Java pipeline leaves accumulation to runtime");
+		c.check(receipt.triggeredAilments().isEmpty(), "pure Java pipeline triggers no ailments");
 		c.equal(List.of(DamageReceiveEvent.class, DamageCalculatingEvent.class, DamageCalculatedEvent.class,
 				DamageStaggerEvent.class, DamageResolvedEvent.class), pub.types(), "normal event order");
 		DamageStaggerEvent staggerEvent = pub.last(DamageStaggerEvent.class);

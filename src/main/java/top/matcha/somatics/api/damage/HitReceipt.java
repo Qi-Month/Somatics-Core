@@ -133,6 +133,11 @@ public class HitReceipt {
 		this.flags = flags;
 	}
 
+	// 返回本次触发的异常标识, 与历史 triggeredStates 字段兼容.
+	public Set<ResourceLocation> triggeredAilments() {
+		return triggeredStates;
+	}
+
 	private static void requireNonNegativeFinite(double value, String name) {
 		if (!Double.isFinite(value) || value < 0.0D) {
 			throw new IllegalArgumentException(name + " must be finite and >= 0, got " + value);

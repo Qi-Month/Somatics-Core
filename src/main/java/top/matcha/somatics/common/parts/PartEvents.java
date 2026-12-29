@@ -38,5 +38,6 @@ public class PartEvents {
 		if (attachment != null) {
 			attachment.clearForDeath();
 		}
+		CorpseRuntime.queueDeath(entity, event.getSource());
 	}
 }

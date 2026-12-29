@@ -17,7 +17,11 @@ public class ModifierStore {
 	public synchronized boolean add(UUID targetId, ModifierEntry modifier) {
 		Objects.requireNonNull(targetId, "targetId");
 		Objects.requireNonNull(modifier, "modifier");
-		Map<RecordKey, Entry> entries = targets.computeIfAbsent(targetId, k -> new LinkedHashMap<>());
+		Map<RecordKey, Entry> entries = targets.get(targetId);
+		if (entries == null) {
+			entries = new LinkedHashMap<>();
+			targets.put(targetId, entries);
+		}
 		RecordKey recordKey = new RecordKey(modifier.key(), modifier.sourceId());
 		Entry existing = entries.get(recordKey);
 		if (existing != null) {
@@ -75,17 +79,22 @@ public class ModifierStore {
 		return List.copyOf(snapshot);
 	}
 
-	// 服务端 tick 末推进全部到期计时：移除时长 0, 递减正时长, 永久记录保持不变.
-	public synchronized void tick() {
+	// 服务端 tick 末推进全部到期计时，并返回发生变化的实体.
+	public synchronized TickOutcome tickOutcome() {
+		List<UUID> changed = new ArrayList<>();
+		List<UUID> removed = new ArrayList<>();
 		Iterator<Map.Entry<UUID, Map<RecordKey, Entry>>> targetIterator = targets.entrySet().iterator();
 		while (targetIterator.hasNext()) {
-			Map<RecordKey, Entry> entries = targetIterator.next().getValue();
+			Map.Entry<UUID, Map<RecordKey, Entry>> targetEntry = targetIterator.next();
+			Map<RecordKey, Entry> entries = targetEntry.getValue();
+			boolean targetChanged = false;
 			Iterator<Entry> entryIterator = entries.values().iterator();
 			while (entryIterator.hasNext()) {
 				Entry entry = entryIterator.next();
 				if (entry.remainingTicks < 0) {
 					continue;
 				}
+				targetChanged = true;
 				if (entry.remainingTicks <= 1) {
 					entryIterator.remove();
 				} else {
@@ -94,8 +103,40 @@ public class ModifierStore {
 			}
 			if (entries.isEmpty()) {
 				targetIterator.remove();
+				removed.add(targetEntry.getKey());
+				changed.add(targetEntry.getKey());
+			} else if (targetChanged) {
+				changed.add(targetEntry.getKey());
 			}
 		}
+		return new TickOutcome(changed, removed);
+	}
+
+	// 服务端 tick 末推进全部到期计时.
+	public synchronized void tick() {
+		tickOutcome();
+	}
+
+	// 移除指定目标上某个来源的全部键修正器.
+	public synchronized int removeBySource(UUID targetId, ResourceLocation sourceId) {
+		Objects.requireNonNull(targetId, "targetId");
+		Objects.requireNonNull(sourceId, "sourceId");
+		Map<RecordKey, Entry> entries = targets.get(targetId);
+		if (entries == null) {
+			return 0;
+		}
+		int removed = 0;
+		Iterator<Map.Entry<RecordKey, Entry>> iterator = entries.entrySet().iterator();
+		while (iterator.hasNext()) {
+			if (iterator.next().getValue().sourceId.equals(sourceId)) {
+				iterator.remove();
+				removed++;
+			}
+		}
+		if (entries.isEmpty()) {
+			targets.remove(targetId);
+		}
+		return removed;
 	}
 
 	// 清除指定目标的全部修正器.
@@ -107,6 +148,19 @@ public class ModifierStore {
 	// 清除全部目标的修正器.
 	public synchronized void clearAll() {
 		targets.clear();
+	}
+
+	@Getter
+	@Accessors(fluent = true)
+	public static class TickOutcome {
+		private final List<UUID> changedTargets;
+		private final List<UUID> removedTargets;
+
+		// tick 结果记录发生变化的实体与全部清空的实体.
+		public TickOutcome(List<UUID> changedTargets, List<UUID> removedTargets) {
+			this.changedTargets = List.copyOf(changedTargets);
+			this.removedTargets = List.copyOf(removedTargets);
+		}
 	}
 
 	@Getter

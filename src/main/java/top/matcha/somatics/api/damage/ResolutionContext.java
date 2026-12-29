@@ -68,6 +68,8 @@ public class ResolutionContext {
 	@Nullable ImpactLevel staggerLevel;
 	@Nullable StaggerResolution pendingStagger;
 	final Map<ResourceLocation, Float> accumulations = new LinkedHashMap<>();
+	final Map<ResourceLocation, Float> accumulationContributions = new LinkedHashMap<>();
+	boolean accumulationCoreDone;
 	final Set<ResourceLocation> triggeredStates = new LinkedHashSet<>();
 	final Set<ResourceLocation> flags = new LinkedHashSet<>();
 	int totalFinalDamage;
@@ -199,6 +201,19 @@ public class ResolutionContext {
 
 	public Set<ResourceLocation> partTags() {
 		return partTags;
+	}
+
+	// 返回提交后的部位阶段索引.
+	public int stageAfter() {
+		return stageAfter;
+	}
+
+	public boolean broken() {
+		return broken;
+	}
+
+	public boolean severed() {
+		return severed;
 	}
 
 	public double maxHealth() {
@@ -362,6 +377,84 @@ public class ResolutionContext {
 	private void ensureStaggerStage() {
 		if (currentStage != ResolutionStage.STAGGER) {
 			throw new UnsupportedOperationException("Stagger fields are only mutable in STAGGER stage");
+		}
+	}
+
+	// 准备本次命中的攻击方积蓄贡献表（管线 ACCUMULATION 阶段开始前调用）.
+	void prepareAccumulationInputs() {
+		accumulationContributions.clear();
+		accumulationContributions.putAll(originalPacket().accumulation());
+		accumulationCoreDone = false;
+	}
+
+	// 覆盖某计数器在本次命中中的攻击方贡献值（仅 ACCUMULATION 核心前允许）.
+	public void setAccumulationContribution(ResourceLocation counterId, float amount) {
+		ensureAccumulationInputMutable();
+		Objects.requireNonNull(counterId, "counterId");
+		validateAccumulationAmount(amount);
+		accumulationContributions.put(counterId, amount);
+	}
+
+	// 增加某计数器在本次命中中的攻击方贡献值（仅 ACCUMULATION 核心前允许）.
+	public void addAccumulationContribution(ResourceLocation counterId, float amount) {
+		ensureAccumulationInputMutable();
+		Objects.requireNonNull(counterId, "counterId");
+		validateAccumulationAmount(amount);
+		float current = accumulationContributions.getOrDefault(counterId, 0.0F);
+		double sum = (double) current + amount;
+		if (!Double.isFinite(sum) || sum > Float.MAX_VALUE) {
+			throw new IllegalArgumentException("Accumulation contribution overflow for " + counterId);
+		}
+		accumulationContributions.put(counterId, (float) sum);
+	}
+
+	// 返回本次命中当前攻击方贡献表的只读副本.
+	public Map<ResourceLocation, Float> accumulationContributions() {
+		return Collections.unmodifiableMap(new LinkedHashMap<>(accumulationContributions));
+	}
+
+	// 记录某个计数器处理后的当前值到回执.
+	public void recordAccumulationResult(ResourceLocation counterId, float value) {
+		Objects.requireNonNull(counterId, "counterId");
+		if (!Float.isFinite(value) || value < 0.0F) {
+			throw new IllegalArgumentException("Accumulation result must be finite and >= 0, got " + value);
+		}
+		accumulations.put(counterId, value);
+	}
+
+	// 记录本次命中触发的异常标识到回执.
+	public void recordTriggeredAilment(ResourceLocation ailmentId) {
+		Objects.requireNonNull(ailmentId, "ailmentId");
+		triggeredStates.add(ailmentId);
+	}
+
+	// 在结算阶段通过当前发布器发布事件（预览时忽略）.
+	public void publishSettlementEvent(Event event) {
+		Objects.requireNonNull(event, "event");
+		if (currentStage != ResolutionStage.DURABILITY_HEALTH && currentStage != ResolutionStage.PART_BREAK) {
+			throw new UnsupportedOperationException("Settlement events are only allowed in DURABILITY_HEALTH or PART_BREAK stage");
+		}
+		postEvent(event);
+	}
+
+	// 在 ACCUMULATION 阶段通过当前发布器发布事件（预览时忽略）.
+	public void postAccumulationEvent(Event event) {
+		Objects.requireNonNull(event, "event");
+		if (currentStage != ResolutionStage.ACCUMULATION) {
+			throw new UnsupportedOperationException("Accumulation events are only allowed in ACCUMULATION stage");
+		}
+		postEvent(event);
+	}
+
+	private void ensureAccumulationInputMutable() {
+		if (currentStage != ResolutionStage.ACCUMULATION || accumulationCoreDone) {
+			throw new UnsupportedOperationException("Accumulation contributions can only be changed before ACCUMULATION core");
+		}
+	}
+
+	private static void validateAccumulationAmount(float amount) {
+		if (!Float.isFinite(amount) || amount < 0.0F) {
+			throw new IllegalArgumentException("Accumulation amount must be finite and >= 0, got " + amount);
 		}
 	}
 

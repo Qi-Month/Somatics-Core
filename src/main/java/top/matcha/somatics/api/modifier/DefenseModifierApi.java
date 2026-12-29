@@ -25,8 +25,10 @@ public class DefenseModifierApi {
 	public static void add(ResourceLocation sourceId, LivingEntity target, ResourceLocation statKey,
 						   ModifierOperation operation, double value, int priority, int durationTicks) {
 		requireServerTarget(target);
+		ModifierRuntime.ensureHydrated(target);
 		ModifierEntry entry = new ModifierEntry(sourceId, statKey, operation, value, priority, durationTicks);
 		ModifierRuntime.defenseStore().add(target.getUUID(), entry);
+		ModifierRuntime.onChanged(target);
 	}
 
 	// 移除指定目标、键与来源的防御/耐性修正器.
@@ -34,7 +36,12 @@ public class DefenseModifierApi {
 		requireServerTarget(target);
 		Objects.requireNonNull(sourceId, "sourceId");
 		Objects.requireNonNull(statKey, "statKey");
-		return ModifierRuntime.defenseStore().remove(target.getUUID(), statKey, sourceId);
+		ModifierRuntime.ensureHydrated(target);
+		boolean removed = ModifierRuntime.defenseStore().remove(target.getUUID(), statKey, sourceId);
+		if (removed) {
+			ModifierRuntime.onChanged(target);
+		}
+		return removed;
 	}
 
 	// 读取指定属性的基础值（原版属性实例当前值, 不含本库修正器链）.
@@ -47,6 +54,7 @@ public class DefenseModifierApi {
 	// 计算某个防御/耐性键的有效值（基础属性值 + 修正器链 + 范围夹取）.
 	public static double getEffective(LivingEntity target, ResourceLocation statKey) {
 		requireServerTarget(target);
+		ModifierRuntime.ensureHydrated(target);
 		Objects.requireNonNull(statKey, "statKey");
 		double base = baseValue(target, statKey);
 		List<ModifierEntry> modifiers = ModifierRuntime.defenseStore().getModifiers(target.getUUID(), statKey);
@@ -59,12 +67,14 @@ public class DefenseModifierApi {
 	// 返回目标全部防御/耐性修正器的不可变快照（注册先后）.
 	public static List<ModifierEntry> getModifiers(LivingEntity target) {
 		requireServerTarget(target);
+		ModifierRuntime.ensureHydrated(target);
 		return ModifierRuntime.defenseStore().getModifiers(target.getUUID());
 	}
 
 	// 返回目标在指定防御/耐性键下的修正器不可变快照（注册先后）.
 	public static List<ModifierEntry> getModifiers(LivingEntity target, ResourceLocation statKey) {
 		requireServerTarget(target);
+		ModifierRuntime.ensureHydrated(target);
 		Objects.requireNonNull(statKey, "statKey");
 		return ModifierRuntime.defenseStore().getModifiers(target.getUUID(), statKey);
 	}

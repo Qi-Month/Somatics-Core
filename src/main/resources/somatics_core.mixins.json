@@ -9,6 +9,7 @@
 		"AbstractArrowMixin",
 		"EntityCounterAccess",
 		"EntityPartsMixin",
+		"LivingEntityCounterMixin",
 		"LivingEntityPartsMixin",
 		"LivingEntityStaggerMixin",
 		"LivingEntityStateMixin",

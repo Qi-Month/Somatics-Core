@@ -5,9 +5,9 @@
 ## 待裁定
 
 - [ ] **6. EntityType 继承**: 父类型的部位定义是否适用于子类. 待补充信息后裁定: 同类怪物可能使用有差异的骨架设计(如海龙种的泡狐龙与波衣龙骨架不完全相同).
-- [ ] **7. 残肢细节(剩余)**: 生成位置已定稿(在被破坏部位的原位置原地生成, 见 design.md); 仍待裁定: 残肢是否添加动量, 朝向, 是否继承原实体的状态与部位阶段.
-- [ ] **9. 死亡或移除清理(剩余)**: 已定稿: 怪物死亡后清除所有部位数据并在原地生成遗体, 遗体不保留任何部位数据(见 design.md); 玩家右键怪物遗体可抽取战利品, 右键抽取次数受玩家技能影响(2026-12-22 裁定). 2026-12-28 第 5 步已按推荐实现并探针验证：死亡时立即清空部位（重置）、护盾、防御/受伤修正器，不发布到期/打碎事件；离开世界/停服清理保留。仍待裁定: 遗体实体类型的指定与注册方式（留后续步骤）。
-- [ ] **10. 客户端读取部位数据接口(备选待裁定)**: 渲染需要查询当前阶段与破坏状态, 已定同步到客户端, 未定读取接口形态. 备选: A) 通用只读查询 API: 客户端与服务端共用同一组只读方法(如 PartQueryApi.getStage/getDurabilityPercent/isBroken/isSevered), 客户端直接读取本库同步快照; B) 客户端快照对象: 本库提供不可变 PartSnapshot(阶段, 耐久, 破坏状态, 碰撞箱启用状态等), 客户端按需查询或缓存, 随同步刷新; C) 同步事件驱动: 每次同步向客户端触发 PartStateSyncEvent, 使用方在渲染器中自行缓存并读取; D) 渲染器专用 PartView: 仅在渲染时把部位只读视图传给使用方渲染器. 需裁定接口形态, 读取规则(客户端/服务端)与是否提供缓存.
+- [x] **7. 残肢细节**: 2026-12-29 第 9 步裁定——生成于命中碰撞箱中心（部位锚点，失败退回宿主中心）；默认继承宿主当前速度、不额外加冲量，保留可配置倍率方向；朝向继承宿主 yRot/xRot；不继承原实体状态与部位阶段；宿主同击死亡仍生成；`BreakStage.severedEntity` 由使用方提供；残肢默认 6000 tick 后自动消失，可按实体调整或取消。
+- [x] **9. 死亡或移除清理**: 2026-12-28 第 5 步实现死亡立即清空部位/护盾/修正器；2026-12-29 第 9 步按推荐裁定遗体：本库不内置遗体实体，使用方通过 `CorpseRegistry.register(原实体类型, CorpseSpawner[, lifetimeTicks])` 注册生成回调与自动消失时长（默认 6000 tick）；遗体只保留来源标记与剥取次数，不转移部位数据；`CarveRegistry` 登记基础剥取次数/奖励，`CarveCountModifier` 按玩家技能修正；本库不注册右键事件，断肢与遗体剥取由 MotionValue 在狩猎状态下调用 `CarveApi` 完成，耗尽或超时后移除。
+- [x] **10. 客户端读取部位数据接口**: 2026-12-29 第 9 步裁定选 A+B——继续使用两端可读的 `PartQueryApi` 与不可变 `PartSnapshot`，新增 `PartBreakApi.getProgress` 返回不可变 `PartBreakProgress`；不增加同步事件驱动缓存或渲染器专用视图。修正器/护盾/阶段另提供 `ModifierQueryApi`、`ShieldQueryApi` 与 `CombatPhaseApi.getPhase` 只读查询。
 - [ ] **11. 两端位置回调不一致(备选待裁定)**: 客户端拾取与服务端结算可能命中不同碰撞箱. 备选: A) 以服务端为准: 服务端判定为权威命中, 客户端表现以服务端回执/同步为准; B) 服务端不判定: 需主创进一步明确其语义与适用范围(哪一层判定不放在服务端, 如何保证一致性与防作弊). 待裁定.
 - [ ] **14. 玩家状态值 API 细节(剩余)**: 已裁定(见 design.md): 玩家状态值以整数注册与存储; 支持临时上限修正(适配提高/降低上限的效果). 仍待裁定: 初始值, 上限, 消耗与恢复规则, 变更事件字段; 本库不预注册任何具体状态值.
 
@@ -61,6 +61,39 @@
 - [x] **P7-10 同步与生命周期**：瞬时内存、不持久化；`SomaticsNetwork` 协议 v3 消息 id 2 `StaggerSyncPacket`（完整有序状态列表，最多 256 条）；加入/刷新/清除/到期立即同步，追踪开始/登录/重生补发空或当前快照，客户端本地倒计时，死亡/离开世界/停服静默清理。探针覆盖服务端提交与过期路径，真实客户端网络/渲染未实机验证。
 - [x] **落地与验证**：新增 `api.stagger`（ImpactTypeDefinition/ImpactTypeRegistry/StaggerState/StaggerResolution/StaggerCalculator/StaggerApi）、`common.stagger`（StaggerStore/StaggerRuntime/StaggerClientCache）、`StaggerSyncPacket`、`ClientStaggerSync`、`LivingEntityStaggerMixin`、`MobStaggerMixin`；修改 `ImpactSpec`、`ImpactLevel`、`ResolutionContext`、`DamageResolutionPipeline`、`DamageResolver`、`DamageStaggerEvent`、`DamageResultFlags`、`ModifierKeys`、`SomaticsNetwork` 与注释。详见 [stagger_system.md](stagger_system.md)。纯 JVM 自检总数 1731（新增 stagger 125 + stagger store 59）；真实 Forge 服务端临时探针 102 项通过/0 失败（源文件已删除，日志 `%TEMP%\somatics_step7_probe.log`）。
 
+### 第 8 步裁定与落地（2026-12-29，P8-1～P8-16 全部按推荐执行 + 主创补充）
+
+- [x] **P8-1 范围**：通用计数器 + 最小 `PartRule` 部位准入 + 阈值/抗性/衰减/事件同步持久化；不包含具体异常状态效果、战斗阶段/捕获。
+- [x] **P8-2 共用账本**：异常与通用计数器共用同一账本/定义，不预注册任何计数器 id、阈值或状态。
+- [x] **P8-3 作用域**：支持 `ENTITY` 与 `PART`；部位级按逻辑 `partId` 聚合全部碰撞箱/共享部位状态，部位完全破坏或失活时清空该部位计数器。
+- [x] **P8-4 数值**：当前值/阈值/衰减用 `float`，夹在 `[0,maxValue]`，阈值升序并拒绝重复；不使用记录类。
+- [x] **P8-5 注册**：不内置标准异常/气绝等具体计数器或数值，全部由使用方注册。
+- [x] **P8-6 贡献语义**：`PACKET_CONTRIBUTION` 取包内贡献，`BASE_DAMAGE` 汇总原始通道，`ACCEPTED_DAMAGE` 取最终伤害，`EFFECTIVE_DAMAGE` 取实际生命损失，`FIXED` 固定值；每目标每命中汇总一次，护盾不传导，致死命中跳过。
+- [x] **P8-7 多阈值**：每次增量只触发最低的已达成阈值；`resetOnTrigger=true` 回到初始值并丢弃溢出，`false` 保留已达值；同击不同计数器各自最多一次。
+- [x] **P8-8 抗性递增**：每被接受的触发层数 +1，受 `maxResistanceLayers` 限制；有效阈值 = `rule.value + resistanceStep × 层数` 并过修正器链；默认抗性不自然衰减，只由死亡/重置/清除处理。
+- [x] **P8-9 衰减**：增益重置延迟；tick END 先递减延迟，到 0 后每 tick 扣 `decayPerTick` 至 0；状态存在不暂停，卸载/离线冻结并继续剩余延迟。
+- [x] **P8-10 顺序与冲突**：定义 `priority` 决定多计数器处理顺序，规则携带 `priority`/`controlGroup` 元数据；不硬编码具体状态 id，异种控制由使用方判断，受阻保留已达值/层数并在下一次积累重试，不自动每 tick 重试。
+- [x] **P8-11/P8-12 事件与不直写状态**：主创补充——异常并非严格实体状态而是保留当前状态的硬直（眠可直接进入睡眠状态）；阈值达到先发不可取消 `AccumulationThresholdEvent`，再发可取消 `AilmentTriggeredEvent`；核心不调用 `EntityStateApi`/硬直 API，由使用方监听事件施加硬直/状态；取消异常事件表示受阻。事件扩展触发规则、有效阈值、抗性层数、目标/上下文/来源，旧构造与 `getStateId()` 兼容保留。
+- [x] **P8-13 PartRule**：最小白名单规则，可按实体类型、逻辑 `partId`、部位标签与实时条件约束；对声明规则的计数器默认拒绝，无规则默认允许；条件不满足不增益也不重置衰减延迟。
+- [x] **P8-14 修正器**：`ModifierKeys.counterThresholdKey(counterId)` 修正最终阈值，`counterResistanceKey(counterId)` 修正单层抗性步长，均走现有修正器链实时求值。
+- [x] **P8-15 同步与持久化**：服务端权威完整快照，协议 v4 消息 id 3；增加/设置/重置/清除/触发/衰减到零立即同步，客户端按定义本地推算衰减，服务端每 20 tick 校准；`somatics_core:combat_counters` v1 写入宿主 PersistentData，读档过滤未注册/非法/重复条目；死亡/移除清理，卸载冻结。
+- [x] **P8-16 API**：沿用 `CombatCounterRegistry/Api`、`CombatCounterDefinition`、`ThresholdRule`；`applyAccumulation` 增加带 `partId` 重载，旧签名保留；查询含单值/状态/全部快照/有效阈值/抗性层数/衰减延迟/是否正在衰减；重置区分当前值、抗性层数、全部清除；客户端写操作抛 `IllegalStateException`。
+- [x] **落地与验证**：新增 `api.counter` 13 类、`common.counter` 5 类、`CombatCounterSyncPacket`、`ClientCombatCounterSync`、`LivingEntityCounterMixin`；修改管线/事件/回执/上下文/修正器键/网络/Mixin 配置；说明见 [combat_counter_system.md](combat_counter_system.md)。`registryCheck` 总数 1841（新增 counters 67 + store 43）；真实 Forge 服务端临时探针 31 项通过/0 失败（源文件与编译产物已删除，日志 `%TEMP%\somatics_step8_probe_server.log`）。真实客户端网络/本地显示未实机验证。
+
+### 第 9 步裁定与落地（2026-12-29，P9-1～P9-16 全部按推荐执行）
+
+- [x] **P9-1 范围**：核心闭环 + 残肢生成 + 遗体与 `CarveApi` + 客户端只读接口；`CaptureApi` 不进入本步，留独立事项。
+- [x] **P9-2/P9-3 PartBreakRule**：按 `EntityType+partId+stageIndex` 精确匹配，不支持继承/通配，重复键拒绝；规则只控制部位耐久，不改写总血/硬直/护盾/计数器；支持伤害类型标签与 `attackTraits` 过滤（空不限），耐久总伤害乘倍率保留浮点，免疫/未解锁仅令耐久为 0；条件只读实时求值，异常日志并视为未解锁；本步不接入独立破坏积蓄计数器。
+- [x] **P9-4/P9-15 只读接口**：新增不可变 `PartBreakProgress` 与 `PartBreakApi.getProgress`，通过现有 `PartQueryApi` 读同步快照；客户端修正器/护盾/阶段均提供只读缓存查询。
+- [x] **P9-5/P9-8 破坏奖励与事件顺序**：按 `(类型,部位,阶段)` 登记奖励并拒绝重复，`append` 追加；支持固定物品与战利品表、偏移；成功破坏且未被 `PartBreakEvent` 取消时发放一次，宿主同击死亡仍按上下文快照发放；`PartBreakRewardEvent` 在奖励/残肢后发布，不可取消，字段扩展并保留旧构造；奖励物品按锚点生成 `ItemEntity`，战利品表走服务端 `LootParams`。
+- [x] **P9-6 残肢**：仅 SEVER 且声明 `severedEntity` 时生成一次，位置为命中碰撞箱中心，继承宿主朝向与当前速度，不继承状态/旧阶段，失败只记日志；宿主同击死亡仍生成。
+- [x] **P9-7/P9-8 遗体与剥取**：`CorpseRegistry` 注册 `CorpseSpawner`；死亡先排队，`PART_BREAK` 后 flush，非管线死亡由 tick END 兜底；遗体不转移部位数据，仅写来源与剥取次数；`CarveRegistry` 基础次数/奖励与玩家技能修正回调，右键服务端主手 4 tick 冷却，耗尽移除。
+- [x] **P9-9 生命阈值**：`HealthThresholdRule.ratio/absolute` 与 `HealthThresholdRegistry` 按实体类型登记并拒绝重复；受击管线生命提交后仅从高到低实际向下跨越时发布通知型 `HealthThresholdEvent`，扩展规则/前后生命/阈值，旧构造保留；仅管线生命变化触发。
+- [x] **P9-10～P9-12 战斗阶段**：`CombatPhaseRegistry` 按实体类型登记并 priority 降序，单主阶段互斥，无匹配无阶段；当前阶段 exitCondition 为 false 时保持；tick END/受击管线后/直接积蓄后/显式 refresh 求值读档静默恢复；`setPhase` 手动切换；`CombatPhaseChangedEvent` 不可取消通知；阶段修改器写既有防御/受伤账本，内部 source 退出移除；`EnrageApi` 为 `somatics_core:enraged` 薄封装；阶段 id 持久化并同步追踪客户端。
+- [x] **P9-13/P9-14 同步持久化**：修正器版本化标签 `somatics_core:modifiers` 保存两类修正器及剩余时长，死亡/移除清理、未加载冻结，追踪/登录/重生补发；新增 `ShieldTemplate`/`ShieldTemplateRegistry` 模板注册与 `addShield(target, templateId, sourceId[,durationTicks])`，`ShieldNbt` 仅存模板 id/来源/剩余时长/耐久，旧来源规格入口保留但不持久化；协议 v5 消息 4/5/6 分别同步修正器/护盾/阶段，客户端本地倒计时并只读缓存。
+- [x] **P9-16 CaptureApi**：不进入本步，继续作为独立 P2 事项。
+- [x] **落地与验证**：新增说明见 [stage_rules_and_post_break.md](stage_rules_and_post_break.md)；`registryCheck` 1922 项通过（新增 part break 25、combat phases 9、health thresholds 9、modifier persistence 14、shield persistence 24）；真实 Forge 服务端临时探针 19 项通过/0 失败（源文件与编译产物已删除，日志 `%TEMP%\somatics-step9-probe.log`）。真实客户端网络/表现未实机验证。
+
 ### 开发验证用测试内容：末影龙八部位（2026-12-29，不属于正式设计）
 
 - 在 `top.matcha.somatics.test` 测试分包中登记原版末影龙 8 个逻辑部位（head/neck/body/leg_left/leg_right/wing_left/wing_right/tail，共 10 个碰撞箱）：仅斩击肉质 75/30/55/25/25/35/35/20；头部两阶段 35×2、身体 50×1、双翼共享 30×1、其余不可破坏；无阶段肉质覆盖、不生成残肢/断尾。
@@ -74,10 +107,9 @@
 
 **原第 6 步（2026-12-29 已完成）**：通用实体状态系统——注册定义/注册表、内存账本、三类事件与取消/时长改写、版本化 tick 计时、API（add/remove/clear/has/getRemainingTicks/getActiveStates）、宿主 PersistentData 持久化与 `LivingEntityStateMixin` 读档恢复、死亡/离开/加入/停服生命周期、完整快照同步与客户端本地倒计时（协议 v2 消息 id 1，状态集合变化 tick END 额外兜底快照）。自检总 1547 项全绿（新增 entity states 89、entity state store 105），真实 Forge 服务端临时探针 220 项通过/0 失败（源文件已删除，结果 `%TEMP%\somatics_step6_probe.log`）；仍未在真实客户端验证网络/渲染。详见 [entity_state_system.md](entity_state_system.md)。
 
-剩余实现事项按 [damage_resolution_pipeline.md](damage_resolution_pipeline.md) 第八节的库内开发顺序推进（仅本库，原第 1–7 步已完成，以下从原第 8 步起）：
-1. 积蓄/计数器子系统（异常、气绝、减气、骑乘、胆怯阈值、口水硬阈值触发；达到阈值后接入第 7 步硬直 API）；
-2. 部位破坏阶段规则/后处理、战斗阶段修正；护盾/修正器/计数器同步持久化；
-3. 收尾验证与文档同步。
+剩余实现事项按 [damage_resolution_pipeline.md](damage_resolution_pipeline.md) 第八节的库内开发顺序推进（仅本库，原第 1–8 步已完成，以下从原第 9 步起）：
+1. 部位破坏阶段规则/后处理、战斗阶段修正；护盾/修正器同步持久化；
+2. 收尾验证与文档同步。
 尚未实现的其它事项：具体怪物状态与光环效果（由 MotionValue/使用方基于已实现的通用状态系统编排）、玩家状态值运行期 API（修正器/事件/同步/持久化）、残肢生成（待第 7 条细节裁定）、遗体与剥取、捕获 API（可在计数器与状态系统之后作为独立事项）。护盾耐久同步与持久化随原第 9 步完成。弹刀判定输入/受击侧规则与攻击方反震由 MotionValue 设计承载（见其 design.md），本库仅保留接口。
 
 ## 参考资料
@@ -115,4 +147,3 @@
 - [x] **S5 弹开表现**: 箭矢被弹开的实际表现是未击中，并且之后不会再命中任何实体；处置方式为 `ProjectileDisposition.KILL`（直接移除）或 `DROP`（坠落），不再提供反弹/反射伤害/速度倍率。本库判定并给出处置，实际实体操作由投射物执行层完成：第 5 步已内置原版 `AbstractArrow` 适配器（KILL 直接丢弃；DROP 生成可拾取掉落物后丢弃，见 P5-7），MotionValue 投射物由 MotionValue 依据回执执行。
 - [x] **S6 单层与生命周期**: 同一目标再次 `addShield` 抛 `IllegalStateException`；由调用方在状态切换时 `removeShield`/`clearShield` 后添加新状态护盾；耐久归零立即移除；时长语义与修正器一致（负数永久, 0 与 1 当前 tick 末移除, N 生效 N tick）；服务端 tick END 到期, 离开世界/停服清理。
 - [x] **S7 输入扩展**: `DamagePacket` 已增加 `attackForm`（MELEE/PROJECTILE/AREA/OTHER/UNSPECIFIED）与 `attackTraits`（不可变 `ResourceLocation` 集合），旧 8 参构造与旧 `of` 保留并缺省 UNSPECIFIED/空集；全通道带 `IGNORE_SHIELD` 的命中透传护盾（`ShieldResolver.passesThroughShield`），混合标志时免伤屏障仍按整击判定。
-

@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import top.matcha.somatics.api.modifier.ModifierChain;
+import top.matcha.somatics.api.parts.PartBreakApi;
 import top.matcha.somatics.api.shield.DurabilityHitResult;
 import top.matcha.somatics.api.shield.DurabilityShieldState;
 import top.matcha.somatics.api.shield.ImmunityShieldState;
@@ -28,9 +29,13 @@ import top.matcha.somatics.api.shield.ShieldState;
 import top.matcha.somatics.api.shield.ShieldType;
 import top.matcha.somatics.api.stagger.StaggerCalculator;
 import top.matcha.somatics.api.stagger.StaggerResolution;
+import top.matcha.somatics.common.counter.CombatCounterRuntime;
 import top.matcha.somatics.common.damage.DamageHealthApplier;
 import top.matcha.somatics.common.parts.PartAttachment;
 import top.matcha.somatics.common.parts.PartAttachments;
+import top.matcha.somatics.common.parts.CombatPhaseRuntime;
+import top.matcha.somatics.common.parts.HealthThresholdRuntime;
+import top.matcha.somatics.common.parts.PartBreakRuntime;
 import top.matcha.somatics.common.stagger.StaggerRuntime;
 
 public class DamageResolutionPipeline {
@@ -204,6 +209,7 @@ public class DamageResolutionPipeline {
 				if (context.target() != null && context.level() != null) {
 					top.matcha.somatics.common.shield.ShieldRuntime.store()
 							.damageDurability(context.targetId(), total);
+					top.matcha.somatics.common.shield.ShieldRuntime.onChanged(context.target());
 				}
 				context.postEvent(new ShieldHitEvent(context.targetId(), context.target(), shield.spec(),
 						remainingBefore, hit));
@@ -242,14 +248,18 @@ public class DamageResolutionPipeline {
 			context.postEvent(new DamageStaggerEvent(context));
 		}
 
+		context.prepareAccumulationInputs();
 		runStage(context, ResolutionStage.ACCUMULATION, () -> {
-			for (Map.Entry<ResourceLocation, Float> entry : context.originalPacket().accumulation().entrySet()) {
-				context.accumulations.put(entry.getKey(), entry.getValue());
-			}
+			CombatCounterRuntime.applyDamageAccumulations(context);
+			context.accumulationCoreDone = true;
 		});
 
 		runStage(context, ResolutionStage.PART_BREAK, () -> {
+			PartBreakRuntime.process(context);
 		});
+		if (!context.isPreview() && context.target() != null && !context.target().isRemoved() && context.target().isAlive()) {
+			CombatPhaseRuntime.evaluate(context.target());
+		}
 		if (total == 0) {
 			context.flags.add(DamageResultFlags.ZERO_DAMAGE);
 		}
@@ -280,14 +290,17 @@ public class DamageResolutionPipeline {
 		if (context.hitPart() != null) {
 			PartAttachment attachment = PartAttachments.get(target);
 			if (attachment != null) {
-				PartAttachment.DamageCommit commit = attachment.commitDamage(context.hitPart(), (float) total,
+				float durabilityDamage = PartBreakApi.durabilityDamage(context, (float) total);
+				PartAttachment.DamageCommit commit = attachment.commitDamage(context.hitPart(), durabilityDamage,
 						eventSource);
 				context.stageAfter = commit.stageAfter();
 				context.broken = commit.broken();
 				context.severed = commit.severed();
 			}
 		}
+		float previousHealth = target.getHealth();
 		context.totalHealthDamage = DamageHealthApplier.applySettledDamage(target, total, packet);
+		HealthThresholdRuntime.dispatch(context, previousHealth, target.getHealth());
 	}
 
 	private static HitReceipt finish(ResolutionContext context, ResolutionOutcome outcome) {

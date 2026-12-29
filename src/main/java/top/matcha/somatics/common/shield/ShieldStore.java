@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
 import top.matcha.somatics.api.shield.*;
 
 import java.util.*;
@@ -12,8 +13,13 @@ import java.util.*;
 public class ShieldStore {
 	private final Map<UUID, Entry> shields = new LinkedHashMap<>();
 
-	// 为目标添加唯一的一层护盾.
+	// 为目标添加唯一的一层护盾，不关联可持久化模板.
 	public synchronized void add(UUID targetId, ShieldSpec spec) {
+		add(targetId, spec, null);
+	}
+
+	// 为目标添加唯一的一层护盾并记录模板 id.
+	public synchronized void add(UUID targetId, ShieldSpec spec, @Nullable ResourceLocation templateId) {
 		Objects.requireNonNull(targetId, "targetId");
 		Objects.requireNonNull(spec, "spec");
 		Entry existing = shields.get(targetId);
@@ -21,7 +27,41 @@ public class ShieldStore {
 			throw new IllegalStateException("Target " + targetId + " already has an active shield from "
 					+ existing.spec.sourceId() + "; at most one shield per target is allowed");
 		}
-		shields.put(targetId, new Entry(spec));
+		shields.put(targetId, new Entry(spec, templateId));
+	}
+
+	// 从持久化数据静默恢复护盾剩余时长与耐久.
+	public synchronized void restore(UUID targetId, ShieldSpec spec, int remainingTicks,
+			double remainingDurability, @Nullable ResourceLocation templateId) {
+		Objects.requireNonNull(targetId, "targetId");
+		Objects.requireNonNull(spec, "spec");
+		if (remainingTicks < -1) {
+			throw new IllegalArgumentException("remainingTicks must be -1 or >= 0, got " + remainingTicks);
+		}
+		Entry entry = new Entry(spec, templateId);
+		entry.remainingTicks = remainingTicks;
+		if (spec instanceof DurabilityShieldSpec durability) {
+			if (!Double.isFinite(remainingDurability) || remainingDurability < 0.0D
+					|| remainingDurability > durability.maxDurability()) {
+				throw new IllegalArgumentException("remainingDurability out of range for " + spec.sourceId());
+			}
+			entry.remainingDurability = remainingDurability;
+		}
+		shields.put(targetId, entry);
+	}
+
+	// 返回目标护盾关联的模板 id，未关联或不存在时为空.
+	public synchronized @Nullable ResourceLocation getTemplateId(UUID targetId) {
+		Objects.requireNonNull(targetId, "targetId");
+		Entry entry = shields.get(targetId);
+		return entry == null ? null : entry.templateId;
+	}
+
+	// 返回目标护盾当前剩余时长，不存在时返回空.
+	public synchronized OptionalInt getRemainingTicks(UUID targetId) {
+		Objects.requireNonNull(targetId, "targetId");
+		Entry entry = shields.get(targetId);
+		return entry == null ? OptionalInt.empty() : OptionalInt.of(entry.remainingTicks);
 	}
 
 	// 移除指定目标上指定来源的护盾.
@@ -128,11 +168,13 @@ public class ShieldStore {
 	private static class Entry {
 
 		private final ShieldSpec spec;
+		private final @Nullable ResourceLocation templateId;
 		private int remainingTicks;
 		private double remainingDurability;
 
-		private Entry(ShieldSpec spec) {
+		private Entry(ShieldSpec spec, @Nullable ResourceLocation templateId) {
 			this.spec = spec;
+			this.templateId = templateId;
 			remainingTicks = spec.durationTicks();
 			if (spec instanceof DurabilityShieldSpec) {
 				remainingDurability = ((DurabilityShieldSpec) spec).maxDurability();

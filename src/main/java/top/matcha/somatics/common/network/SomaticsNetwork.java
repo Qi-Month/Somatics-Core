@@ -8,6 +8,7 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 import top.matcha.somatics.SomaticsCore;
+import top.matcha.somatics.api.counter.CombatCounterState;
 import top.matcha.somatics.api.stagger.StaggerState;
 
 import java.util.List;
@@ -15,10 +16,14 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 public class SomaticsNetwork {
-	private static final String PROTOCOL_VERSION = "3";
+	private static final String PROTOCOL_VERSION = "5";
 	private static final int PART_SYNC_FULL = 0;
 	private static final int ENTITY_STATE_SYNC_FULL = 1;
 	private static final int STAGGER_SYNC_FULL = 2;
+	private static final int COMBAT_COUNTER_SYNC_FULL = 3;
+	private static final int MODIFIER_SYNC_FULL = 4;
+	private static final int SHIELD_SYNC_FULL = 5;
+	private static final int COMBAT_PHASE_SYNC_FULL = 6;
 	private static final ResourceLocation CHANNEL_NAME = SomaticsCore.loadResource("main");
 
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -40,6 +45,14 @@ public class SomaticsNetwork {
 				EntityStateSyncPacket::encode, EntityStateSyncPacket::decode, EntityStateSyncPacket::handle);
 		CHANNEL.registerMessage(STAGGER_SYNC_FULL, StaggerSyncPacket.class,
 				StaggerSyncPacket::encode, StaggerSyncPacket::decode, StaggerSyncPacket::handle);
+		CHANNEL.registerMessage(COMBAT_COUNTER_SYNC_FULL, CombatCounterSyncPacket.class,
+				CombatCounterSyncPacket::encode, CombatCounterSyncPacket::decode, CombatCounterSyncPacket::handle);
+		CHANNEL.registerMessage(MODIFIER_SYNC_FULL, ModifierSyncPacket.class,
+				ModifierSyncPacket::encode, ModifierSyncPacket::decode, ModifierSyncPacket::handle);
+		CHANNEL.registerMessage(SHIELD_SYNC_FULL, ShieldSyncPacket.class,
+				ShieldSyncPacket::encode, ShieldSyncPacket::decode, ShieldSyncPacket::handle);
+		CHANNEL.registerMessage(COMBAT_PHASE_SYNC_FULL, CombatPhaseSyncPacket.class,
+				CombatPhaseSyncPacket::encode, CombatPhaseSyncPacket::decode, CombatPhaseSyncPacket::handle);
 	}
 
 	// 向追踪该宿主（含宿主自身若为玩家）的所有客户端发送完整部位状态快照.
@@ -82,5 +95,61 @@ public class SomaticsNetwork {
 		CHANNEL.send(PacketDistributor.PLAYER.with(() -> {
 			return player;
 		}), new StaggerSyncPacket(host.getId(), states));
+	}
+
+	// 向追踪该宿主的客户端发送完整计数器快照.
+	public static void sendCombatCounterSnapshot(LivingEntity host, List<CombatCounterState> states) {
+		CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> {
+			return host;
+		}), new CombatCounterSyncPacket(host.getId(), states));
+	}
+
+	// 向指定玩家发送某个宿主的完整计数器快照.
+	public static void sendCombatCounterSnapshotTo(ServerPlayer player, LivingEntity host, List<CombatCounterState> states) {
+		CHANNEL.send(PacketDistributor.PLAYER.with(() -> {
+			return player;
+		}), new CombatCounterSyncPacket(host.getId(), states));
+	}
+
+	// 向追踪宿主的客户端发送修正器完整快照.
+	public static void sendModifierSnapshot(LivingEntity host, CompoundTag data) {
+		CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> {
+			return host;
+		}), new ModifierSyncPacket(host.getId(), data));
+	}
+
+	// 向指定玩家发送宿主的修正器完整快照.
+	public static void sendModifierSnapshotTo(ServerPlayer player, LivingEntity host, CompoundTag data) {
+		CHANNEL.send(PacketDistributor.PLAYER.with(() -> {
+			return player;
+		}), new ModifierSyncPacket(host.getId(), data));
+	}
+
+	// 向追踪宿主的客户端发送护盾完整快照.
+	public static void sendShieldSnapshot(LivingEntity host, CompoundTag data) {
+		CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> {
+			return host;
+		}), new ShieldSyncPacket(host.getId(), data));
+	}
+
+	// 向指定玩家发送宿主的护盾完整快照.
+	public static void sendShieldSnapshotTo(ServerPlayer player, LivingEntity host, CompoundTag data) {
+		CHANNEL.send(PacketDistributor.PLAYER.with(() -> {
+			return player;
+		}), new ShieldSyncPacket(host.getId(), data));
+	}
+
+	// 向追踪宿主的客户端发送战斗阶段完整快照.
+	public static void sendCombatPhaseSnapshot(LivingEntity host, ResourceLocation phaseId) {
+		CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> {
+			return host;
+		}), new CombatPhaseSyncPacket(host.getId(), phaseId));
+	}
+
+	// 向指定玩家发送宿主的战斗阶段完整快照.
+	public static void sendCombatPhaseSnapshotTo(ServerPlayer player, LivingEntity host, ResourceLocation phaseId) {
+		CHANNEL.send(PacketDistributor.PLAYER.with(() -> {
+			return player;
+		}), new CombatPhaseSyncPacket(host.getId(), phaseId));
 	}
 }

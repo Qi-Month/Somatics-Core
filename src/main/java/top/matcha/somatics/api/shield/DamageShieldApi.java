@@ -13,32 +13,59 @@ public class DamageShieldApi {
 	public static void addShield(LivingEntity target, ShieldSpec spec) {
 		requireServerTarget(target);
 		Objects.requireNonNull(spec, "spec");
+		ShieldRuntime.ensureHydrated(target);
 		ShieldRuntime.store().add(target.getUUID(), spec);
 		MinecraftForge.EVENT_BUS.post(new ShieldCreatedEvent(target, spec));
+		ShieldRuntime.onChanged(target);
+	}
+
+	// 按已注册模板与默认时长为目标添加护盾.
+	public static void addShield(LivingEntity target, ResourceLocation templateId, ResourceLocation sourceId) {
+		requireServerTarget(target);
+		ShieldRuntime.addTemplateShield(target, templateId, sourceId, null);
+	}
+
+	// 按已注册模板与显式时长为目标添加护盾.
+	public static void addShield(LivingEntity target, ResourceLocation templateId, ResourceLocation sourceId,
+			int durationTicks) {
+		requireServerTarget(target);
+		ShieldRuntime.addTemplateShield(target, templateId, sourceId, durationTicks);
 	}
 
 	// 移除指定目标上指定来源的护盾（状态退出或手动驱散时调用）.
 	public static boolean removeShield(LivingEntity target, ResourceLocation sourceId) {
 		requireServerTarget(target);
 		Objects.requireNonNull(sourceId, "sourceId");
-		return ShieldRuntime.store().remove(target.getUUID(), sourceId);
+		ShieldRuntime.ensureHydrated(target);
+		boolean removed = ShieldRuntime.store().remove(target.getUUID(), sourceId);
+		if (removed) {
+			ShieldRuntime.onChanged(target);
+		}
+		return removed;
 	}
 
 	// 清除目标当前护盾（不校验来源）.
 	public static boolean clearShield(LivingEntity target) {
 		requireServerTarget(target);
-		return ShieldRuntime.store().clearTarget(target.getUUID());
+		ShieldRuntime.ensureHydrated(target);
+		boolean removed = ShieldRuntime.store().clearTarget(target.getUUID());
+		if (removed) {
+			ShieldRuntime.onChanged(target);
+		}
+		return removed;
 	}
 
 	// 查询目标当前护盾快照.
 	public static Optional<ShieldState> getShield(LivingEntity target) {
 		requireServerTarget(target);
+		ShieldRuntime.ensureHydrated(target);
 		return ShieldRuntime.store().get(target.getUUID());
 	}
 
 	// 返回目标当前护盾的不可变列表（单层模型下大小为 0 或 1）.
 	public static List<ShieldState> getShields(LivingEntity target) {
 		requireServerTarget(target);
+		ShieldRuntime.ensureHydrated(target);
 		Optional<ShieldState> state = ShieldRuntime.store().get(target.getUUID());
 		return state.map(List::of).orElseGet(List::of);
 	}
@@ -46,6 +73,7 @@ public class DamageShieldApi {
 	// 查询目标是否持有护盾.
 	public static boolean hasShield(LivingEntity target) {
 		requireServerTarget(target);
+		ShieldRuntime.ensureHydrated(target);
 		return ShieldRuntime.store().has(target.getUUID());
 	}
 
@@ -53,12 +81,14 @@ public class DamageShieldApi {
 	public static OptionalDouble getRemaining(LivingEntity target, ResourceLocation sourceId) {
 		requireServerTarget(target);
 		Objects.requireNonNull(sourceId, "sourceId");
+		ShieldRuntime.ensureHydrated(target);
 		return ShieldRuntime.store().getRemaining(target.getUUID(), sourceId);
 	}
 
 	// 解析当前耐久护盾的世界空间碰撞箱.
 	public static List<AABB> getHitboxes(LivingEntity target, float partialTick) {
 		requireServerTarget(target);
+		ShieldRuntime.ensureHydrated(target);
 		if (!Float.isFinite(partialTick)) {
 			throw new IllegalArgumentException("partialTick must be finite, got " + partialTick);
 		}
@@ -87,6 +117,7 @@ public class DamageShieldApi {
 	// 对目标当前耐久护盾结算一次命中伤害；耐久归零时立即移除护盾.
 	public static Optional<DurabilityHitResult> applyDurabilityDamage(LivingEntity target, double damage) {
 		requireServerTarget(target);
+		ShieldRuntime.ensureHydrated(target);
 		Optional<ShieldState> before = ShieldRuntime.store().get(target.getUUID());
 		if (before.isEmpty() || !(before.get() instanceof DurabilityShieldState durability)) {
 			return ShieldRuntime.store().damageDurability(target.getUUID(), damage);
@@ -98,6 +129,7 @@ public class DamageShieldApi {
 			if (result.get().broken()) {
 				MinecraftForge.EVENT_BUS.post(new ShieldBrokenEvent(target, durability.spec(), remainingBefore, result.get()));
 			}
+			ShieldRuntime.onChanged(target);
 		}
 		return result;
 	}

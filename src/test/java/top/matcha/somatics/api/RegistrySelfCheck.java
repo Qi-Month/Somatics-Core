@@ -2,21 +2,28 @@ package top.matcha.somatics.api;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
+import top.matcha.somatics.api.counter.CombatCounterChecks;
 import top.matcha.somatics.api.damage.DamageCalculatorChecks;
 import top.matcha.somatics.api.damage.DamageChannelChecks;
 import top.matcha.somatics.api.damage.DamageFastPathChecks;
+import top.matcha.somatics.api.damage.HealthThresholdChecks;
 import top.matcha.somatics.api.damage.DamagePipelineChecks;
 import top.matcha.somatics.api.damage.VanillaDamageAdapterChecks;
 import top.matcha.somatics.api.modifier.ModifierChecks;
 import top.matcha.somatics.api.parts.BodyPartChecks;
+import top.matcha.somatics.api.parts.CombatPhaseChecks;
+import top.matcha.somatics.api.parts.PartBreakChecks;
 import top.matcha.somatics.api.parts.HitzoneChecks;
 import top.matcha.somatics.api.playerstate.PlayerStateValueChecks;
 import top.matcha.somatics.api.shield.ShieldChecks;
 import top.matcha.somatics.api.shield.ShieldDurabilityChecks;
 import top.matcha.somatics.api.stagger.StaggerChecks;
 import top.matcha.somatics.api.state.EntityStateChecks;
+import top.matcha.somatics.common.counter.CombatCounterStoreChecks;
+import top.matcha.somatics.common.modifier.ModifierPersistenceChecks;
 import top.matcha.somatics.common.modifier.ModifierStoreChecks;
 import top.matcha.somatics.common.parts.PartStateChecks;
+import top.matcha.somatics.common.shield.ShieldPersistenceChecks;
 import top.matcha.somatics.common.shield.ShieldStoreChecks;
 import top.matcha.somatics.common.stagger.StaggerStoreChecks;
 import top.matcha.somatics.common.state.EntityStateStoreChecks;
@@ -51,6 +58,13 @@ public class RegistrySelfCheck {
 		int entityStateStoreChecks = EntityStateStoreChecks.run();
 		int staggerChecks = StaggerChecks.run();
 		int staggerStoreChecks = StaggerStoreChecks.run();
+		int combatCounterChecks = CombatCounterChecks.run();
+		int combatCounterStoreChecks = CombatCounterStoreChecks.run();
+		int partBreakChecks = PartBreakChecks.run();
+		int combatPhaseChecks = CombatPhaseChecks.run();
+		int healthThresholdChecks = HealthThresholdChecks.run();
+		int modifierPersistenceChecks = ModifierPersistenceChecks.run();
+		int shieldPersistenceChecks = ShieldPersistenceChecks.run();
 		System.out.println("[registry-check] damage channels: " + damageChecks + " checks passed");
 		System.out.println("[registry-check] hitzones: " + hitzoneChecks + " checks passed");
 		System.out.println("[registry-check] body parts: " + partChecks + " checks passed");
@@ -69,11 +83,20 @@ public class RegistrySelfCheck {
 		System.out.println("[registry-check] entity state store: " + entityStateStoreChecks + " checks passed");
 		System.out.println("[registry-check] stagger: " + staggerChecks + " checks passed");
 		System.out.println("[registry-check] stagger store: " + staggerStoreChecks + " checks passed");
+		System.out.println("[registry-check] combat counters: " + combatCounterChecks + " checks passed");
+		System.out.println("[registry-check] combat counter store: " + combatCounterStoreChecks + " checks passed");
+		System.out.println("[registry-check] part break: " + partBreakChecks + " checks passed");
+		System.out.println("[registry-check] combat phases: " + combatPhaseChecks + " checks passed");
+		System.out.println("[registry-check] health thresholds: " + healthThresholdChecks + " checks passed");
+		System.out.println("[registry-check] modifier persistence: " + modifierPersistenceChecks + " checks passed");
+		System.out.println("[registry-check] shield persistence: " + shieldPersistenceChecks + " checks passed");
 		System.out.println("[registry-check] OK, total "
 				+ (damageChecks + hitzoneChecks + partChecks + playerChecks + stateChecks
 				+ modifierChecks + modifierStoreChecks + calculatorChecks + shieldChecks
 				+ shieldDurabilityChecks + shieldStoreChecks + pipelineChecks + fastPathChecks + vanillaAdapterChecks
-				+ entityStateChecks + entityStateStoreChecks + staggerChecks + staggerStoreChecks)
+				+ entityStateChecks + entityStateStoreChecks + staggerChecks + staggerStoreChecks
+				+ combatCounterChecks + combatCounterStoreChecks + partBreakChecks + combatPhaseChecks
+				+ healthThresholdChecks + modifierPersistenceChecks + shieldPersistenceChecks)
 				+ " checks passed");
 	}
 }

@@ -26,6 +26,8 @@ import top.matcha.somatics.api.stagger.StaggerCalculator;
 import top.matcha.somatics.api.stagger.StaggerResolution;
 import top.matcha.somatics.api.stagger.StaggerState;
 import top.matcha.somatics.common.attributes.SomaticsAttributes;
+import top.matcha.somatics.common.counter.CombatCounterEngine;
+import top.matcha.somatics.common.counter.CombatCounterRuntime;
 import top.matcha.somatics.common.damage.DamagePipelineRuntime;
 import top.matcha.somatics.common.modifier.ModifierRuntime;
 import top.matcha.somatics.common.parts.BodyPartEntity;
@@ -114,21 +116,43 @@ public class DamageResolver {
 		return receipt;
 	}
 
-	// 非伤害积蓄施加入口（第 4 步占位）：只生成回执骨架, 不修改实体/状态, 不发布事…
+	// 非伤害积蓄施加：实体级计数器入口（仅服务端）.
 	public static HitReceipt applyAccumulation(LivingEntity target, ResourceLocation accumulationType, float amount,
 											   ResourceLocation sourceId) {
+		return applyAccumulation(target, null, accumulationType, amount, sourceId);
+	}
+
+	// 非伤害积蓄施加：可指定部位级计数器（仅服务端）.
+	public static HitReceipt applyAccumulation(LivingEntity target, @Nullable ResourceLocation partId,
+											   ResourceLocation accumulationType, float amount, ResourceLocation sourceId) {
 		Objects.requireNonNull(target, "target");
 		Objects.requireNonNull(accumulationType, "accumulationType");
 		Objects.requireNonNull(sourceId, "sourceId");
+		if (target.level().isClientSide()) {
+			throw new IllegalStateException("applyAccumulation is server-authoritative and cannot run on the client");
+		}
 		if (!Float.isFinite(amount) || amount < 0.0F) {
 			throw new IllegalArgumentException("Accumulation amount must be finite and >= 0, got " + amount);
 		}
 		if (target.isRemoved() || !target.isAlive()) {
 			return unavailableReceipt();
 		}
+		Optional<CombatCounterEngine.ApplyResult> applied = CombatCounterRuntime.applyDirect(target, partId, accumulationType, amount, sourceId);
+		if (applied.isEmpty()) {
+			HitReceipt ignored = simpleReceipt(ResolutionOutcome.SETTLED, false, null, Map.of(), Set.of(), Set.of());
+			MinecraftForge.EVENT_BUS.post(new DamageResolvedEvent(target.getUUID(), ignored));
+			return ignored;
+		}
+		CombatCounterEngine.ApplyResult result = applied.get();
 		Map<ResourceLocation, Float> accumulations = new LinkedHashMap<>();
-		accumulations.put(accumulationType, amount);
-		return simpleReceipt(ResolutionOutcome.SETTLED, false, null, accumulations, Set.of());
+		accumulations.put(accumulationType, result.valueAfter());
+		Set<ResourceLocation> triggered = new java.util.LinkedHashSet<>();
+		if (result.triggeredAilment() != null) {
+			triggered.add(result.triggeredAilment());
+		}
+		HitReceipt receipt = simpleReceipt(ResolutionOutcome.SETTLED, false, null, accumulations, triggered, Set.of());
+		MinecraftForge.EVENT_BUS.post(new DamageResolvedEvent(target.getUUID(), receipt));
+		return receipt;
 	}
 
 	private static HitReceipt resolveBodyRuntime(ServerLevel level, DamagePacket packet, LivingEntity target,
@@ -242,9 +266,15 @@ public class DamageResolver {
 
 	private static HitReceipt simpleReceipt(ResolutionOutcome outcome, boolean invalidated,
 											@Nullable ImpactLevel staggerLevel,
-											Map<ResourceLocation, Float> accumulations, Set<ResourceLocation> flags) {
+											Map<ResourceLocation, Float> accumulations, Set<ResourceLocation> triggeredAilments, Set<ResourceLocation> flags) {
 		return new HitReceipt(outcome, 0.0F, 0.0F, invalidated, null, -1, Set.of(), -1, -1, false, false, false,
 				staggerLevel, Map.of(), null, null, false, false, null, false, 0.0D, 0.0D, 0.0D, false,
-				accumulations, Set.of(), flags);
+				accumulations, triggeredAilments, flags);
+	}
+
+	private static HitReceipt simpleReceipt(ResolutionOutcome outcome, boolean invalidated,
+											@Nullable ImpactLevel staggerLevel,
+											Map<ResourceLocation, Float> accumulations, Set<ResourceLocation> flags) {
+		return simpleReceipt(outcome, invalidated, staggerLevel, accumulations, Set.of(), flags);
 	}
 }
