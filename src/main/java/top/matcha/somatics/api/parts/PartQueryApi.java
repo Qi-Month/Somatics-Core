@@ -1,20 +1,17 @@
 package top.matcha.somatics.api.parts;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import top.matcha.somatics.common.parts.BodyPartEntity;
 import top.matcha.somatics.common.parts.PartAttachment;
 import top.matcha.somatics.common.parts.PartAttachments;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
 public class PartQueryApi {
-
-	private PartQueryApi() {
-	}
-
 	// 查询指定部位的运行期状态快照.
 	public static Optional<PartSnapshot> getState(LivingEntity host, ResourceLocation partId) {
 		Objects.requireNonNull(host, "host");

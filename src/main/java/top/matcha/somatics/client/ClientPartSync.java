@@ -1,8 +1,5 @@
 package top.matcha.somatics.client;
 
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.nbt.CompoundTag;
@@ -17,13 +14,13 @@ import top.matcha.somatics.SomaticsCore;
 import top.matcha.somatics.common.parts.PartAttachment;
 import top.matcha.somatics.common.parts.PartAttachments;
 
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+
 @Mod.EventBusSubscriber(modid = SomaticsCore.MODID, value = Dist.CLIENT)
 public class ClientPartSync {
-
 	private static final Map<Integer, CompoundTag> PENDING = new HashMap<>();
-
-	private ClientPartSync() {
-	}
 
 	// 网络包处理线程转主线程后调用.
 	public static void receive(int entityId, CompoundTag state) {

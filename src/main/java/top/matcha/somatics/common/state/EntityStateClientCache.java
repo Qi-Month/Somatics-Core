@@ -1,21 +1,11 @@
 package top.matcha.somatics.common.state;
 
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.OptionalInt;
-import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.*;
+
 public class EntityStateClientCache {
-
 	private static final Map<Integer, LinkedHashMap<ResourceLocation, Integer>> STATES = new HashMap<>();
-
-	private EntityStateClientCache() {
-	}
 
 	// 用服务端完整快照替换指定客户端实体的状态集合；空快照清除该实体的缓存.
 	public static synchronized void replace(int entityId, Map<ResourceLocation, Integer> states) {
@@ -39,7 +29,7 @@ public class EntityStateClientCache {
 	// 查询客户端实体是否处于指定状态.
 	public static synchronized boolean has(int entityId, ResourceLocation stateId) {
 		Objects.requireNonNull(stateId, "stateId");
-		LinkedHashMap<ResourceLocation, Integer> entries = STATES.get(entityId);
+		Map<ResourceLocation, Integer> entries = STATES.get(entityId);
 		return entries != null && entries.containsKey(stateId);
 	}
 
@@ -59,7 +49,7 @@ public class EntityStateClientCache {
 
 	// 返回当前有缓存条目的客户端实体 id 集合（用于清理已不存在的实体）.
 	public static synchronized Set<Integer> trackedEntityIds() {
-		return STATES.isEmpty() ? Set.of() : Collections.unmodifiableSet(Set.copyOf(STATES.keySet()));
+		return STATES.isEmpty() ? Set.of() : Set.copyOf(STATES.keySet());
 	}
 
 	// 清除指定客户端实体的状态缓存.
@@ -71,7 +61,7 @@ public class EntityStateClientCache {
 	public static synchronized void tickCountdown() {
 		Iterator<Map.Entry<Integer, LinkedHashMap<ResourceLocation, Integer>>> targetIterator = STATES.entrySet().iterator();
 		while (targetIterator.hasNext()) {
-			LinkedHashMap<ResourceLocation, Integer> entries = targetIterator.next().getValue();
+			Map<ResourceLocation, Integer> entries = targetIterator.next().getValue();
 			Iterator<Map.Entry<ResourceLocation, Integer>> iterator = entries.entrySet().iterator();
 			while (iterator.hasNext()) {
 				Map.Entry<ResourceLocation, Integer> entry = iterator.next();

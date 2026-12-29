@@ -1,11 +1,5 @@
 package top.matcha.somatics.common.stagger;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -13,7 +7,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
@@ -27,16 +20,14 @@ import top.matcha.somatics.api.stagger.StaggerResolution;
 import top.matcha.somatics.api.stagger.StaggerState;
 import top.matcha.somatics.common.network.SomaticsNetwork;
 
+import java.util.*;
+
 @Mod.EventBusSubscriber(modid = SomaticsCore.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class StaggerRuntime {
-
 	public static final ResourceLocation DAMAGE_SOURCE = SomaticsCore.loadResource("damage");
 
 	private static final StaggerStore STORE = new StaggerStore();
 	private static final Map<UUID, LivingEntity> TRACKED = new HashMap<>();
-
-	private StaggerRuntime() {
-	}
 
 	// 返回服务端硬直账本.
 	public static StaggerStore store() {
@@ -45,7 +36,7 @@ public class StaggerRuntime {
 
 	// 提交一个已计算硬直结果：有效击退冲量叠加一次到当前速度, 硬直条目写入账本并同步.
 	public static Optional<StaggerState> commit(LivingEntity target, ResourceLocation sourceId,
-												StaggerResolution resolution) {
+	                                            StaggerResolution resolution) {
 		Objects.requireNonNull(target, "target");
 		Objects.requireNonNull(sourceId, "sourceId");
 		Objects.requireNonNull(resolution, "resolution");

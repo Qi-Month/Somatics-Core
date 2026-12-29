@@ -1,10 +1,11 @@
 package top.matcha.somatics.api.parts;
 
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.LivingEntity;
 
 public class HitzoneApi {
 
@@ -20,8 +21,7 @@ public class HitzoneApi {
 	}
 
 	// 纯计算入口：按阶段下标与破坏/失活标记解析有效肉质表.
-	public static HitzoneProfile getEffectiveProfile(BodyPartDefinition definition, int stageIndex,
-													 boolean broken, boolean severed) {
+	public static HitzoneProfile getEffectiveProfile(BodyPartDefinition definition, int stageIndex, boolean broken, boolean severed) {
 		Objects.requireNonNull(definition, "definition");
 		Map<ResourceLocation, Integer> merged = new LinkedHashMap<>(definition.hitzones());
 		if (!severed && !definition.stages().isEmpty()) {

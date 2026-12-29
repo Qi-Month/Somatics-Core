@@ -85,9 +85,7 @@ public class ShieldFilter {
 		}
 		if (!kinds.isEmpty()) {
 			DamageChannelDefinition definition = DamageChannelRegistry.get(entry.channelId()).orElse(null);
-			if (definition == null || !kinds.contains(definition.kind())) {
-				return false;
-			}
+			return definition != null && kinds.contains(definition.kind());
 		}
 		return true;
 	}

@@ -1,6 +1,6 @@
 package top.matcha.somatics.common.parts;
 
-import java.util.Set;
+import lombok.Getter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
@@ -12,11 +12,18 @@ import net.minecraft.world.phys.AABB;
 import net.minecraftforge.entity.PartEntity;
 import top.matcha.somatics.api.parts.BodyPartDefinition;
 
-public class BodyPartEntity extends PartEntity<LivingEntity> {
+import java.util.Set;
 
+public class BodyPartEntity extends PartEntity<LivingEntity> {
+	@Getter
 	private final BodyPartDefinition definition;
+	@Getter
 	private final int slotIndex;
+	// 该碰撞箱所属部位定义内的碰撞箱下标（0..boxCount-1）.
+	@Getter
 	private final int boxIndex;
+	// 该碰撞箱在宿主全部部位碰撞箱中的展开下标, 用于 partId = 宿主 id + …
+	@Getter
 	private final int flatIndex;
 	private EntityDimensions size = EntityDimensions.fixed(0.0F, 0.0F);
 
@@ -26,8 +33,8 @@ public class BodyPartEntity extends PartEntity<LivingEntity> {
 		this.slotIndex = slotIndex;
 		this.boxIndex = boxIndex;
 		this.flatIndex = flatIndex;
-		this.setId(host.getId() + 1 + flatIndex);
-		this.applyInactiveBox();
+		setId(host.getId() + 1 + flatIndex);
+		applyInactiveBox();
 	}
 
 	@Override
@@ -72,26 +79,8 @@ public class BodyPartEntity extends PartEntity<LivingEntity> {
 		return definition.id();
 	}
 
-	public BodyPartDefinition getDefinition() {
-		return definition;
-	}
-
 	public Set<ResourceLocation> getPartTags() {
 		return definition.tags();
-	}
-
-	// 该碰撞箱所属部位定义内的碰撞箱下标（0..boxCount-1）.
-	public int getBoxIndex() {
-		return boxIndex;
-	}
-
-	// 该碰撞箱在宿主全部部位碰撞箱中的展开下标, 用于 partId = 宿主 id + …
-	public int getFlatIndex() {
-		return flatIndex;
-	}
-
-	public int getSlotIndex() {
-		return slotIndex;
 	}
 
 	// 当前阶段下标（服务端权威状态, 客户端为同步快照）.
@@ -138,38 +127,38 @@ public class BodyPartEntity extends PartEntity<LivingEntity> {
 
 	// 写入本 tick 生效的包围盒并同步位置/尺寸.
 	void applyBox(AABB box) {
-		this.capturePreviousPosition();
+		capturePreviousPosition();
 		float width = (float) (box.maxX - box.minX);
 		float height = (float) (box.maxY - box.minY);
-		this.size = EntityDimensions.fixed(width, height);
+		size = EntityDimensions.fixed(width, height);
 		double centerX = (box.minX + box.maxX) * 0.5D;
 		double centerZ = (box.minZ + box.maxZ) * 0.5D;
-		this.setPos(centerX, box.minY, centerZ);
-		this.setBoundingBox(box);
+		setPos(centerX, box.minY, centerZ);
+		setBoundingBox(box);
 	}
 
 	// 收缩为零尺寸并把碰撞箱停在宿主当前位置; 失活后由运行期保证不再重复调用刷新.
 	void applyInactiveBox() {
-		this.capturePreviousPosition();
-		this.size = EntityDimensions.fixed(0.0F, 0.0F);
+		capturePreviousPosition();
+		size = EntityDimensions.fixed(0.0F, 0.0F);
 		double x = getParent().getX();
 		double y = getParent().getY();
 		double z = getParent().getZ();
-		this.setPos(x, y, z);
-		this.setBoundingBox(new AABB(x, y, z, x, y, z));
+		setPos(x, y, z);
+		setBoundingBox(new AABB(x, y, z, x, y, z));
 	}
 
 	// 同时记录 vanilla 与 Forge 多部件渲染使用的两组旧位置；Forge F…
 	private void capturePreviousPosition() {
-		double previousX = this.getX();
-		double previousY = this.getY();
-		double previousZ = this.getZ();
-		this.xo = previousX;
-		this.yo = previousY;
-		this.zo = previousZ;
-		this.xOld = previousX;
-		this.yOld = previousY;
-		this.zOld = previousZ;
+		double previousX = getX();
+		double previousY = getY();
+		double previousZ = getZ();
+		xo = previousX;
+		yo = previousY;
+		zo = previousZ;
+		xOld = previousX;
+		yOld = previousY;
+		zOld = previousZ;
 	}
 
 	private PartState state() {

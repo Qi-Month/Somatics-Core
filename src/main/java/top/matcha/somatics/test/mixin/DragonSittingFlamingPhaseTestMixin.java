@@ -11,7 +11,6 @@ import top.matcha.somatics.test.support.DragonPhaseDragonAccess;
 
 @Mixin(DragonSittingFlamingPhase.class)
 public abstract class DragonSittingFlamingPhaseTestMixin {
-
 	@Inject(method = "doServerTick", at = @At("HEAD"), cancellable = true)
 	private void somatics$testStopFlameServerTick(CallbackInfo ci) {
 		DragonPhaseDragonAccess access = (DragonPhaseDragonAccess) (Object) this;

@@ -23,7 +23,7 @@ public class ImmunityResolution {
 			if (projectileDeflected || projectileDisposition != null) {
 				throw new IllegalArgumentException("A passing immunity resolution must not deflect a projectile");
 			}
-		} else if (projectileDeflected != (projectileDisposition != null)) {
+		} else if (projectileDeflected == (projectileDisposition == null)) {
 			throw new IllegalArgumentException("Deflected projectile resolution requires matching disposition");
 		}
 

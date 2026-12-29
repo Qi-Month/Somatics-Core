@@ -229,8 +229,8 @@ public class ShieldDurabilityChecks {
 		c.equal(result, hit.getHitResult(), "hit event result getter");
 		DurabilityHitResult brokenResult = new DurabilityHitResult(50.0D, 55.0D, 0.0D, true);
 		ShieldBrokenEvent broken = new ShieldBrokenEvent(targetId, null, durability, 50.0D, brokenResult);
-		c.equal(brokenResult, broken.getHitResult(), "broken event result getter");
-		c.check(broken.getHitResult().broken(), "broken event result is broken");
+		c.equal(brokenResult, broken.getResult(), "broken event result getter");
+		c.check(broken.getResult().broken(), "broken event result is broken");
 		c.expectThrows(IllegalArgumentException.class, () -> {
 			new ShieldBrokenEvent(targetId, null, durability, 120.0D, result);
 		}, "broken event rejects non-broken result");

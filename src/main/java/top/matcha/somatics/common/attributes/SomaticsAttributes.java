@@ -23,7 +23,6 @@ import top.matcha.somatics.api.damage.DamageChannelRegistry;
 
 @Mod.EventBusSubscriber(modid = SomaticsCore.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class SomaticsAttributes {
-
 	public static final DeferredRegister<Attribute> ATTRIBUTES =
 			DeferredRegister.create(ForgeRegistries.ATTRIBUTES, SomaticsCore.MODID);
 

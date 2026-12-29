@@ -10,7 +10,6 @@ import top.matcha.somatics.common.stagger.StaggerRuntime;
 
 @Mixin(Mob.class)
 public abstract class MobStaggerMixin {
-
 	@Inject(method = "doHurtTarget", at = @At("HEAD"), cancellable = true)
 	private void somatics$blockMeleeAttack(Entity target, CallbackInfoReturnable<Boolean> cir) {
 		if (StaggerRuntime.blocksMobAttack((Mob) (Object) this)) {

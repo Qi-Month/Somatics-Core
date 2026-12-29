@@ -14,9 +14,6 @@ public class ModifierRuntime {
 	private static final ModifierStore DEFENSE_STORE = new ModifierStore();
 	private static final ModifierStore DAMAGE_TAKEN_STORE = new ModifierStore();
 
-	private ModifierRuntime() {
-	}
-
 	// 返回防御/耐性修正器账本.
 	public static ModifierStore defenseStore() {
 		return DEFENSE_STORE;
@@ -54,10 +51,9 @@ public class ModifierRuntime {
 		if (event.getLevel().isClientSide()) {
 			return;
 		}
-		if (!(event.getEntity() instanceof LivingEntity)) {
+		if (!(event.getEntity() instanceof LivingEntity living)) {
 			return;
 		}
-		LivingEntity living = (LivingEntity) event.getEntity();
 		DEFENSE_STORE.clearTarget(living.getUUID());
 		DAMAGE_TAKEN_STORE.clearTarget(living.getUUID());
 	}

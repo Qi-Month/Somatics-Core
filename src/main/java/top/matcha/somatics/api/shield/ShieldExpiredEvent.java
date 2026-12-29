@@ -1,11 +1,14 @@
 package top.matcha.somatics.api.shield;
 
-import java.util.Objects;
-import java.util.UUID;
+import lombok.Getter;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.eventbus.api.Event;
 
-public class ShieldExpiredEvent extends Event {
+import java.util.Objects;
+import java.util.UUID;
 
+@Getter
+public class ShieldExpiredEvent extends Event {
 	private final UUID targetId;
 	private final ShieldSpec spec;
 
@@ -14,15 +17,7 @@ public class ShieldExpiredEvent extends Event {
 		this.spec = Objects.requireNonNull(spec, "spec");
 	}
 
-	public UUID getTargetId() {
-		return targetId;
-	}
-
-	public ShieldSpec getSpec() {
-		return spec;
-	}
-
-	public net.minecraft.resources.ResourceLocation getSourceId() {
+	public ResourceLocation getSourceId() {
 		return spec.sourceId();
 	}
 }

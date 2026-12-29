@@ -1,6 +1,5 @@
 package top.matcha.somatics.api.stagger;
 
-import java.util.Objects;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
@@ -8,6 +7,8 @@ import lombok.experimental.Accessors;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import top.matcha.somatics.api.damage.ImpactLevel;
+
+import java.util.Objects;
 
 @Getter
 @Accessors(fluent = true)
@@ -82,17 +83,50 @@ public class StaggerResolution {
 	}
 
 	public StaggerResolution withLevel(ImpactLevel newLevel) {
-		return new StaggerResolution(typeId, typePriority, newLevel, rawTicks, finalTicks, knockback,
-				superArmorLevel, resistancePercent, armorResisted, resistanceNegated, true);
+		return new StaggerResolution(
+				typeId,
+				typePriority,
+				newLevel,
+				rawTicks,
+				finalTicks,
+				knockback,
+				superArmorLevel,
+				resistancePercent,
+				armorResisted,
+				resistanceNegated,
+				true
+		);
 	}
 
 	public StaggerResolution withFinalTicks(int newFinalTicks) {
-		return new StaggerResolution(typeId, typePriority, level, rawTicks, newFinalTicks, knockback,
-				superArmorLevel, resistancePercent, armorResisted, resistanceNegated, true);
+		return new StaggerResolution(
+				typeId,
+				typePriority,
+				level,
+				rawTicks,
+				newFinalTicks,
+				knockback,
+				superArmorLevel,
+				resistancePercent,
+				armorResisted,
+				resistanceNegated,
+				true
+		);
 	}
 
 	public StaggerResolution withKnockback(Vec3 newKnockback) {
-		return new StaggerResolution(typeId, typePriority, level, rawTicks, finalTicks, newKnockback,
-				superArmorLevel, resistancePercent, armorResisted, resistanceNegated, true);
+		return new StaggerResolution(
+				typeId,
+				typePriority,
+				level,
+				rawTicks,
+				finalTicks,
+				newKnockback,
+				superArmorLevel,
+				resistancePercent,
+				armorResisted,
+				resistanceNegated,
+				true
+		);
 	}
 }

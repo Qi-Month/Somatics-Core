@@ -1,15 +1,19 @@
 package top.matcha.somatics.api.shield;
 
-import java.util.Objects;
-import java.util.UUID;
+import lombok.Getter;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.eventbus.api.Event;
 import org.jetbrains.annotations.Nullable;
 
-public class ShieldCreatedEvent extends Event {
+import java.util.Objects;
+import java.util.UUID;
 
+public class ShieldCreatedEvent extends Event {
+	@Getter
 	private final UUID targetId;
+	@Getter
 	private final @Nullable LivingEntity target;
+	@Getter
 	private final ShieldSpec spec;
 
 	public ShieldCreatedEvent(LivingEntity target, ShieldSpec spec) {
@@ -20,20 +24,6 @@ public class ShieldCreatedEvent extends Event {
 		this.targetId = Objects.requireNonNull(targetId, "targetId");
 		this.target = target;
 		this.spec = Objects.requireNonNull(spec, "spec");
-	}
-
-	public UUID getTargetId() {
-		return targetId;
-	}
-
-	@Nullable
-	// 持有护盾的实体；纯计算/无实体上下文触发时为 null.
-	public LivingEntity getTarget() {
-		return target;
-	}
-
-	public ShieldSpec getSpec() {
-		return spec;
 	}
 
 	public net.minecraft.resources.ResourceLocation getSourceId() {

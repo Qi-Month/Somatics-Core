@@ -13,11 +13,7 @@ import top.matcha.somatics.api.shield.ShieldExpiredEvent;
 
 @Mod.EventBusSubscriber(modid = SomaticsCore.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class ShieldRuntime {
-
 	private static final ShieldStore STORE = new ShieldStore();
-
-	private ShieldRuntime() {
-	}
 
 	// 返回护盾账本.
 	public static ShieldStore store() {
@@ -51,10 +47,9 @@ public class ShieldRuntime {
 		if (event.getLevel().isClientSide()) {
 			return;
 		}
-		if (!(event.getEntity() instanceof LivingEntity)) {
+		if (!(event.getEntity() instanceof LivingEntity living)) {
 			return;
 		}
-		LivingEntity living = (LivingEntity) event.getEntity();
 		STORE.clearTarget(living.getUUID());
 	}
 

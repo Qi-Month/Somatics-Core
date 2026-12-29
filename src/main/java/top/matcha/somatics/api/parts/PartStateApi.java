@@ -1,16 +1,13 @@
 package top.matcha.somatics.api.parts;
 
-import java.util.Objects;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import top.matcha.somatics.common.parts.PartAttachment;
 import top.matcha.somatics.common.parts.PartAttachments;
 
+import java.util.Objects;
+
 public class PartStateApi {
-
-	private PartStateApi() {
-	}
-
 	// 启用或隐藏部位；隐藏后全部碰撞箱立即失活且不再刷新位置, 重新启用时按当前位置回调重…
 	public static void setEnabled(LivingEntity entity, ResourceLocation partId, boolean enabled) {
 		PartAttachment attachment = attachmentOf(entity, partId);

@@ -27,7 +27,6 @@ import top.matcha.somatics.test.dragon.EnderDragonTestRules;
 
 @Mixin(EnderDragon.class)
 public abstract class EnderDragonTestMixin {
-
 	@Shadow
 	protected abstract boolean reallyHurt(DamageSource source, float amount);
 
@@ -41,8 +40,13 @@ public abstract class EnderDragonTestMixin {
 		((EnderDragon) (Object) this).setId(hostId);
 	}
 
-	@Redirect(method = "aiStep", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/world/entity/boss/enderdragon/EnderDragon;moveRelative(FLnet/minecraft/world/phys/Vec3;)V"))
+	@Redirect(
+			method = "aiStep",
+			at = @At(
+					value = "INVOKE",
+					target = "Lnet/minecraft/world/entity/boss/enderdragon/EnderDragon;moveRelative(FLnet/minecraft/world/phys/Vec3;)V"
+			)
+	)
 	// 双翼完全破坏后降低原版飞行推进力；原版仅服务端分支调用 moveRelative, …
 	private void somatics$testSlowFlightOnBrokenWings(EnderDragon dragon, float amount, Vec3 relative) {
 		dragon.moveRelative(amount * EnderDragonTestRules.flightThrustMultiplier(dragon), relative);
@@ -63,14 +67,14 @@ public abstract class EnderDragonTestMixin {
 	@Inject(method = "hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z", at = @At("HEAD"), cancellable = true)
 	private void somatics$testSettledHurt(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
 		if (SomaticsDamageTypes.isSettledDamage(source)) {
-			cir.setReturnValue(this.reallyHurt(source, amount));
+			cir.setReturnValue(reallyHurt(source, amount));
 		}
 	}
 
 	@Inject(method = "hurt(Lnet/minecraft/world/entity/boss/EnderDragonPart;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
 			at = @At("HEAD"), cancellable = true)
 	private void somatics$testRoutePartHurt(EnderDragonPart vanillaPart, DamageSource source, float amount,
-											CallbackInfoReturnable<Boolean> cir) {
+	                                        CallbackInfoReturnable<Boolean> cir) {
 		EnderDragon self = (EnderDragon) (Object) this;
 		if (self.level().isClientSide || !BodyPartRegistry.hasParts(EntityType.ENDER_DRAGON)) {
 			return;

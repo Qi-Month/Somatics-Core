@@ -1,23 +1,13 @@
 package top.matcha.somatics.api.shield;
 
+import net.minecraft.resources.ResourceLocation;
+import top.matcha.somatics.api.damage.*;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import net.minecraft.resources.ResourceLocation;
-import org.jetbrains.annotations.Nullable;
-import top.matcha.somatics.api.damage.AttackForm;
-import top.matcha.somatics.api.damage.DamageCalculationInput;
-import top.matcha.somatics.api.damage.DamageCalculationResult;
-import top.matcha.somatics.api.damage.DamageCalculator;
-import top.matcha.somatics.api.damage.DamageChannelEntry;
-import top.matcha.somatics.api.damage.DamageFlag;
-import top.matcha.somatics.api.damage.DamagePacket;
 
 public class ShieldResolver {
-
-	private ShieldResolver() {
-	}
-
 	// 判断本次命中是否完全绕过护盾防护：伤害包中所有通道都带 DamageFlag#IGN…
 	public static boolean passesThroughShield(DamagePacket packet) {
 		Objects.requireNonNull(packet, "packet");
@@ -47,9 +37,11 @@ public class ShieldResolver {
 	}
 
 	// 按标准数值流程计算一次命中对耐久护盾部位的伤害.
-	public static DamageCalculationResult calculateDurabilityDamage(DamagePacket packet,
-																	DamageCalculationInput hostInput,
-																	DurabilityShieldSpec spec) {
+	public static DamageCalculationResult calculateDurabilityDamage(
+			DamagePacket packet,
+			DamageCalculationInput hostInput,
+			DurabilityShieldSpec spec
+			) {
 		Objects.requireNonNull(packet, "packet");
 		Objects.requireNonNull(hostInput, "hostInput");
 		Objects.requireNonNull(spec, "spec");
@@ -57,9 +49,13 @@ public class ShieldResolver {
 		for (DamageChannelEntry entry : packet.channels()) {
 			shieldHitzones.put(entry.channelId(), spec.hitzoneFor(entry.damageTypeTag()));
 		}
-		DamageCalculationInput shieldInput = new DamageCalculationInput(hostInput.maxHealth(),
-				hostInput.baseStatValues(), hostInput.statModifiers(), shieldHitzones,
-				hostInput.damageTakenModifiers());
+		DamageCalculationInput shieldInput = new DamageCalculationInput(
+				hostInput.maxHealth(),
+				hostInput.baseStatValues(),
+				hostInput.statModifiers(),
+				shieldHitzones,
+				hostInput.damageTakenModifiers()
+		);
 		return DamageCalculator.calculate(packet, shieldInput);
 	}
 

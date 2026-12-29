@@ -1,8 +1,5 @@
 package top.matcha.somatics.api.stagger;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Objects;
 import net.minecraft.world.phys.Vec3;
 import top.matcha.somatics.api.damage.ImpactLevel;
 import top.matcha.somatics.api.damage.ImpactSpec;
@@ -10,14 +7,13 @@ import top.matcha.somatics.api.modifier.ModifierChain;
 import top.matcha.somatics.api.modifier.ModifierEntry;
 import top.matcha.somatics.api.modifier.ModifierKeys;
 
-public class StaggerCalculator {
+import java.util.Collection;
+import java.util.Objects;
 
+public class StaggerCalculator {
 	public static final int MAX_SUPER_ARMOR = 5;
 
 	public static final double MAX_RESISTANCE = 100.0D;
-
-	private StaggerCalculator() {
-	}
 
 	// 计算一次冲击的最终硬直结果.
 	public static StaggerResolution calculate(ImpactSpec impact, Collection<ModifierEntry> statModifiers) {
@@ -36,10 +32,10 @@ public class StaggerCalculator {
 		if (rawTicks == 0) {
 			Vec3 scaled = impact.knockback().scale(factor);
 			if (scaled.lengthSqr() <= 0.0D) {
-				return new StaggerResolution(impact.kind(), type.priority(), level, rawTicks, 0, Vec3.ZERO,
+				return new StaggerResolution(impact.kind(), type.priority(), level, 0, 0, Vec3.ZERO,
 						armorLevel, resistancePercent, false, resistancePercent >= MAX_RESISTANCE, false);
 			}
-			return new StaggerResolution(impact.kind(), type.priority(), level, rawTicks, 0, scaled,
+			return new StaggerResolution(impact.kind(), type.priority(), level, 0, 0, scaled,
 					armorLevel, resistancePercent, false, false, false);
 		}
 		int finalTicks = (int) Math.floor(rawTicks * factor + 0.5D);
@@ -70,5 +66,4 @@ public class StaggerCalculator {
 		}
 		return Math.max(0.0D, Math.min(MAX_RESISTANCE, total));
 	}
-
 }

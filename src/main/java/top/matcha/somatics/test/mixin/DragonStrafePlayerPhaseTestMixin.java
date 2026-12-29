@@ -11,7 +11,6 @@ import top.matcha.somatics.test.support.DragonPhaseDragonAccess;
 
 @Mixin(DragonStrafePlayerPhase.class)
 public abstract class DragonStrafePlayerPhaseTestMixin {
-
 	@Inject(method = "doServerTick", at = @At("HEAD"), cancellable = true)
 	private void somatics$testStopFireballPhase(CallbackInfo ci) {
 		DragonPhaseDragonAccess access = (DragonPhaseDragonAccess) (Object) this;

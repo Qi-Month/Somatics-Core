@@ -1,15 +1,16 @@
 package top.matcha.somatics.api.shield;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
 
 @Getter
 @Accessors(fluent = true)
@@ -76,7 +77,7 @@ public class DurabilityShieldSpec implements ShieldSpec {
 	}
 
 	@Override
-	public ShieldType type() {
+	public ShieldType getShieldType() {
 		return ShieldType.DURABILITY;
 	}
 }

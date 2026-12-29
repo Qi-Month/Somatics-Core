@@ -12,15 +12,11 @@ import org.jetbrains.annotations.Nullable;
 import top.matcha.somatics.SomaticsCore;
 
 public class SomaticsDamageTypes {
-
-	public static final ResourceLocation SETTLED_DAMAGE_ID =
-			ResourceLocation.fromNamespaceAndPath(SomaticsCore.MODID, "settled_damage");
+	public static final ResourceLocation SETTLED_DAMAGE_ID = SomaticsCore.loadResource("settled_damage");
 
 	public static final ResourceKey<DamageType> SETTLED_DAMAGE =
 			ResourceKey.create(Registries.DAMAGE_TYPE, SETTLED_DAMAGE_ID);
 
-	private SomaticsDamageTypes() {
-	}
 
 	// 判断伤害来源是否为本库内部已结算伤害类型.
 	public static boolean isSettledDamage(DamageSource source) {

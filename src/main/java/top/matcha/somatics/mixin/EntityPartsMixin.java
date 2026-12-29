@@ -13,7 +13,6 @@ import top.matcha.somatics.common.parts.PartHost;
 
 @Mixin(Entity.class)
 public abstract class EntityPartsMixin {
-
 	@Inject(method = "<init>", at = @At("TAIL"))
 	// 在 Entity 构造完毕时为本库多部位宿主预留 ID；不触发虚方法 setId, …
 	private void somatics$reservePartIds(EntityType<?> type, Level level, CallbackInfo ci) {

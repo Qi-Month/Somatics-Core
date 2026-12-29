@@ -1,8 +1,5 @@
 package top.matcha.somatics.test.dragon;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -10,18 +7,18 @@ import net.minecraft.world.entity.boss.EnderDragonPart;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import top.matcha.somatics.SomaticsCore;
 import top.matcha.somatics.api.damage.DamageChannelRegistry;
-import top.matcha.somatics.api.parts.BodyPartDefinition;
-import top.matcha.somatics.api.parts.BodyPartRegistry;
-import top.matcha.somatics.api.parts.BreakBehavior;
-import top.matcha.somatics.api.parts.BreakStage;
-import top.matcha.somatics.api.parts.PartPositioner;
+import top.matcha.somatics.api.parts.*;
 import top.matcha.somatics.common.parts.BodyPartEntity;
 import top.matcha.somatics.common.parts.PartAttachment;
 import top.matcha.somatics.common.parts.PartAttachments;
 
-public class EnderDragonTestParts {
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
+public class EnderDragonTestParts {
 	public static final String PATH_PREFIX = "test/ender_dragon/";
 	public static final ResourceLocation HEAD = id("head");
 	public static final ResourceLocation NECK = id("neck");
@@ -42,11 +39,8 @@ public class EnderDragonTestParts {
 	private static final double LEG_MIN_Y_OFFSET = -1.5D;
 	private static final double LEG_MAX_Y_OFFSET = 0.25D;
 
-	private EnderDragonTestParts() {
-	}
-
 	private static ResourceLocation id(String name) {
-		return ResourceLocation.fromNamespaceAndPath("somatics_core", PATH_PREFIX + name);
+		return SomaticsCore.loadResource(PATH_PREFIX + name);
 	}
 
 	// 为原版末影龙注册测试部位；仅在模组构造阶段调用一次.
@@ -124,8 +118,8 @@ public class EnderDragonTestParts {
 		return (host, partialTick) -> {
 			EnderDragon dragon = (EnderDragon) host;
 			double yaw = Math.toRadians(dragon.getYRot());
-			double forwardX = Math.sin(yaw);
-			double forwardZ = -Math.cos(yaw);
+			double forwardX = StrictMath.sin(yaw);
+			double forwardZ = -StrictMath.cos(yaw);
 			double rightX = -forwardZ;
 			double rightZ = forwardX;
 			double centerX = dragon.getX() + forwardX * LEG_BACK_OFFSET + rightX * LEG_LATERAL_OFFSET * side;

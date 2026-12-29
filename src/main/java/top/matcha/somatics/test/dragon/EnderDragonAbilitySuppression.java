@@ -14,12 +14,7 @@ import top.matcha.somatics.api.parts.PartBrokenEvent;
 
 @Mod.EventBusSubscriber(modid = SomaticsCore.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class EnderDragonAbilitySuppression {
-
-	// 禁止实例化能力压制监听器
-	private EnderDragonAbilitySuppression() {
-	}
-
-		@SubscribeEvent
+	@SubscribeEvent
 	// 拦截头部破坏期间生成的火球与龙息云
 	public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
 		if (event.getLevel().isClientSide()) {
@@ -39,7 +34,7 @@ public class EnderDragonAbilitySuppression {
 		}
 	}
 
-		@SubscribeEvent
+	@SubscribeEvent
 	// 清除头部完全破坏时已存在的火球与龙息云
 	public static void onPartBroken(PartBrokenEvent event) {
 		if (!(event.getHost() instanceof EnderDragon dragon)) {
@@ -60,8 +55,8 @@ public class EnderDragonAbilitySuppression {
 		}
 	}
 
-		// 判断实体是否为头部已毁且失去吐息能力的末影龙
-		private static boolean isSuppressedOwner(@Nullable Entity owner) {
+	// 判断实体是否为头部已毁且失去吐息能力的末影龙
+	private static boolean isSuppressedOwner(@Nullable Entity owner) {
 		return owner instanceof EnderDragon dragon && EnderDragonTestRules.isBreathDisabled(dragon);
 	}
 }

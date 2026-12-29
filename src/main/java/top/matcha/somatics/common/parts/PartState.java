@@ -1,19 +1,23 @@
 package top.matcha.somatics.common.parts;
 
-import java.util.Objects;
+import lombok.Setter;
 import top.matcha.somatics.api.parts.BodyPartDefinition;
 import top.matcha.somatics.api.parts.BreakBehavior;
 import top.matcha.somatics.api.parts.BreakStage;
 
-public class PartState {
+import java.util.Objects;
 
+public class PartState {
 	private final BodyPartDefinition definition;
 	private int stageIndex;
 	private float durability;
 	private boolean broken;
 	private boolean severed;
+	@Setter
 	private boolean enabled = true;
+	@Setter
 	private boolean pickable = true;
+	@Setter
 	private boolean breakable = true;
 
 	public PartState(BodyPartDefinition definition) {
@@ -23,22 +27,22 @@ public class PartState {
 	}
 
 	public void reset() {
-		this.enabled = true;
-		this.pickable = true;
-		this.breakable = true;
+		enabled = true;
+		pickable = true;
+		breakable = true;
 		// 仅重置阶段进度与破坏状态, 保留 enabled / pickable / brea…
 		resetStage();
 	}
 
 	public void resetStage() {
-		this.broken = false;
-		this.severed = false;
+		broken = false;
+		severed = false;
 		if (definition.stages().isEmpty()) {
-			this.stageIndex = 0;
-			this.durability = 0.0F;
+			stageIndex = 0;
+			durability = 0.0F;
 		} else {
-			this.stageIndex = 0;
-			this.durability = definition.stages().get(0).durability();
+			stageIndex = 0;
+			durability = definition.stages().get(0).durability();
 		}
 	}
 
@@ -76,18 +80,6 @@ public class PartState {
 
 	public boolean breakable() {
 		return breakable;
-	}
-
-	public void setEnabled(boolean enabled) {
-		this.enabled = enabled;
-	}
-
-	public void setPickable(boolean pickable) {
-		this.pickable = pickable;
-	}
-
-	public void setBreakable(boolean breakable) {
-		this.breakable = breakable;
 	}
 
 	// 写入三项运行期开关（用于按快照恢复）.
@@ -135,10 +127,10 @@ public class PartState {
 		}
 		BreakStage stage = currentStage();
 		if (stage == null) {
-			this.durability = 0.0F;
+			durability = 0.0F;
 			return;
 		}
-		this.durability = Math.max(0.0F, Math.min(stage.durability(), value));
+		durability = Math.max(0.0F, Math.min(stage.durability(), value));
 	}
 
 	// 完成当前阶段并推进状态机.
@@ -148,43 +140,43 @@ public class PartState {
 			return null;
 		}
 		if (current.behavior() == BreakBehavior.SEVER || stageIndex >= definition.stages().size() - 1) {
-			this.broken = true;
-			this.severed = current.behavior() == BreakBehavior.SEVER;
-			this.stageIndex = definition.stages().size();
-			this.durability = 0.0F;
+			broken = true;
+			severed = current.behavior() == BreakBehavior.SEVER;
+			stageIndex = definition.stages().size();
+			durability = 0.0F;
 		} else {
-			this.stageIndex++;
-			this.durability = definition.stages().get(this.stageIndex).durability();
+			stageIndex++;
+			durability = definition.stages().get(stageIndex).durability();
 		}
 		return current;
 	}
 
 	// 从持久化/同步快照恢复状态；非法或不一致的字段会被规范化.
 	public void load(int loadedStageIndex, float loadedDurability, boolean loadedSevered) {
-		this.enabled = true;
-		this.pickable = true;
-		this.breakable = true;
+		enabled = true;
+		pickable = true;
+		breakable = true;
 		int count = definition.stages().size();
 		if (count == 0) {
-			this.stageIndex = 0;
-			this.durability = 0.0F;
-			this.broken = false;
-			this.severed = false;
+			stageIndex = 0;
+			durability = 0.0F;
+			broken = false;
+			severed = false;
 			return;
 		}
 		int clampedStage = Math.max(0, Math.min(count, loadedStageIndex));
 		if (clampedStage >= count) {
-			this.stageIndex = count;
-			this.durability = 0.0F;
-			this.broken = true;
-			this.severed = loadedSevered && maySever();
+			stageIndex = count;
+			durability = 0.0F;
+			broken = true;
+			severed = loadedSevered && maySever();
 			return;
 		}
-		this.stageIndex = clampedStage;
-		this.broken = false;
-		this.severed = false;
+		stageIndex = clampedStage;
+		broken = false;
+		severed = false;
 		float max = definition.stages().get(clampedStage).durability();
-		this.durability = Float.isFinite(loadedDurability) ? Math.max(0.0F, Math.min(max, loadedDurability)) : max;
+		durability = Float.isFinite(loadedDurability) ? Math.max(0.0F, Math.min(max, loadedDurability)) : max;
 	}
 
 	private boolean maySever() {

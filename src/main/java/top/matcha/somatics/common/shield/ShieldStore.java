@@ -1,31 +1,15 @@
 package top.matcha.somatics.common.shield;
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.OptionalDouble;
-import java.util.UUID;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
 import net.minecraft.resources.ResourceLocation;
-import top.matcha.somatics.api.shield.DurabilityHitResult;
-import top.matcha.somatics.api.shield.DurabilityShieldSpec;
-import top.matcha.somatics.api.shield.DurabilityShieldState;
-import top.matcha.somatics.api.shield.ImmunityShieldSpec;
-import top.matcha.somatics.api.shield.ImmunityShieldState;
-import top.matcha.somatics.api.shield.ShieldResolver;
-import top.matcha.somatics.api.shield.ShieldSpec;
-import top.matcha.somatics.api.shield.ShieldState;
-import top.matcha.somatics.api.shield.ShieldType;
+import top.matcha.somatics.api.shield.*;
+
+import java.util.*;
 
 public class ShieldStore {
-
 	private final Map<UUID, Entry> shields = new LinkedHashMap<>();
 
 	// 为目标添加唯一的一层护盾.
@@ -87,7 +71,7 @@ public class ShieldStore {
 	public synchronized Optional<DurabilityHitResult> damageDurability(UUID targetId, double damage) {
 		Objects.requireNonNull(targetId, "targetId");
 		Entry entry = shields.get(targetId);
-		if (entry == null || entry.spec.type() != ShieldType.DURABILITY) {
+		if (entry == null || entry.spec.getShieldType() != ShieldType.DURABILITY) {
 			return Optional.empty();
 		}
 		DurabilityHitResult result = ShieldResolver.applyDurabilityDamage(entry.durabilitySnapshot(), damage);
@@ -149,11 +133,11 @@ public class ShieldStore {
 
 		private Entry(ShieldSpec spec) {
 			this.spec = spec;
-			this.remainingTicks = spec.durationTicks();
+			remainingTicks = spec.durationTicks();
 			if (spec instanceof DurabilityShieldSpec) {
-				this.remainingDurability = ((DurabilityShieldSpec) spec).maxDurability();
+				remainingDurability = ((DurabilityShieldSpec) spec).maxDurability();
 			} else {
-				this.remainingDurability = 0.0D;
+				remainingDurability = 0.0D;
 			}
 		}
 

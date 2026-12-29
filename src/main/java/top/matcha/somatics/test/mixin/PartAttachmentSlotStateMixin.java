@@ -9,7 +9,6 @@ import top.matcha.somatics.test.support.SlotStateAccess;
 
 @Mixin(targets = "top.matcha.somatics.common.parts.PartAttachment$Slot", remap = false)
 public abstract class PartAttachmentSlotStateMixin implements SlotStateAccess {
-
 	@Shadow
 	@Final
 	@Mutable
@@ -17,7 +16,7 @@ public abstract class PartAttachmentSlotStateMixin implements SlotStateAccess {
 
 	@Override
 	public PartState somatics$testGetSlotState() {
-		return this.state;
+		return state;
 	}
 
 	@Override

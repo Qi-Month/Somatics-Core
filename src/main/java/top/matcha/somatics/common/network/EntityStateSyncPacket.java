@@ -1,10 +1,5 @@
 package top.matcha.somatics.common.network;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
@@ -12,8 +7,13 @@ import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 import top.matcha.somatics.client.ClientEntityStateSync;
 
-public class EntityStateSyncPacket {
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Supplier;
 
+public class EntityStateSyncPacket {
 	public static final int MAX_STATES = 4096;
 
 	private final int entityId;
@@ -25,7 +25,7 @@ public class EntityStateSyncPacket {
 		if (states.size() > MAX_STATES) {
 			throw new IllegalArgumentException("Too many entity states in one snapshot: " + states.size());
 		}
-		LinkedHashMap<ResourceLocation, Integer> copy = new LinkedHashMap<>(states.size());
+		Map<ResourceLocation, Integer> copy = new LinkedHashMap<>(states.size());
 		for (Map.Entry<ResourceLocation, Integer> state : states.entrySet()) {
 			Objects.requireNonNull(state.getKey(), "state id");
 			Integer remaining = Objects.requireNonNull(state.getValue(), "remainingTicks");
@@ -80,10 +80,10 @@ public class EntityStateSyncPacket {
 		Map<ResourceLocation, Integer> states = packet.states;
 		context.enqueueWork(() -> {
 			DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> {
-			return () -> {
-			ClientEntityStateSync.receive(entityId, states);
-		};
-		});
+				return () -> {
+					ClientEntityStateSync.receive(entityId, states);
+				};
+			});
 		});
 	}
 }

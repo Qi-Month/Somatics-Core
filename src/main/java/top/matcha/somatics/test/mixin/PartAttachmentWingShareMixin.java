@@ -1,6 +1,5 @@
 package top.matcha.somatics.test.mixin;
 
-import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,21 +14,25 @@ import top.matcha.somatics.common.parts.PartAttachment;
 import top.matcha.somatics.test.dragon.EnderDragonTestParts;
 import top.matcha.somatics.test.support.SlotStateAccess;
 
+import java.util.Map;
+
 @Mixin(value = PartAttachment.class, remap = false)
 public abstract class PartAttachmentWingShareMixin {
-
 	@Shadow
 	@Final
 	private Map<ResourceLocation, SlotStateAccess> slotsById;
 
 	@Inject(method = "<init>", at = @At("RETURN"))
-	private void somatics$testShareWingState(LivingEntity host, Map<ResourceLocation, BodyPartDefinition> definitions,
-											 CallbackInfo ci) {
+	private void somatics$testShareWingState(
+			LivingEntity host,
+			Map<ResourceLocation, BodyPartDefinition> definitions,
+			CallbackInfo ci
+	) {
 		if (host.getType() != EntityType.ENDER_DRAGON) {
 			return;
 		}
-		SlotStateAccess left = this.slotsById.get(EnderDragonTestParts.WING_LEFT);
-		SlotStateAccess right = this.slotsById.get(EnderDragonTestParts.WING_RIGHT);
+		SlotStateAccess left = slotsById.get(EnderDragonTestParts.WING_LEFT);
+		SlotStateAccess right = slotsById.get(EnderDragonTestParts.WING_RIGHT);
 		if (left == null || right == null) {
 			return;
 		}

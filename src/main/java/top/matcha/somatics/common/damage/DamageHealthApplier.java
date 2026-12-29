@@ -6,10 +6,6 @@ import net.minecraft.world.entity.LivingEntity;
 import top.matcha.somatics.api.damage.DamagePacket;
 
 public class DamageHealthApplier {
-
-	private DamageHealthApplier() {
-	}
-
 	// 为部位破坏事件选择伤害源：原版来源保留原始 DamageSource, 其它来源使用…
 	public static DamageSource eventSource(ServerLevel level, DamagePacket packet) {
 		if (packet.dedupeKey() instanceof DamageSource original) {
@@ -25,7 +21,7 @@ public class DamageHealthApplier {
 		}
 		DamageSource internal = SomaticsDamageTypes.settledSource(level, packet.source(), packet.attacker());
 		float healthBefore = target.getHealth();
-		target.hurt(internal, (float) finalDamage);
+		target.hurt(internal, finalDamage);
 		float healthAfter = target.getHealth();
 		return Math.max(0.0F, healthBefore - healthAfter);
 	}

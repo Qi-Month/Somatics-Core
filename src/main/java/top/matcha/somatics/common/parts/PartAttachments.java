@@ -5,10 +5,6 @@ import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
 public class PartAttachments {
-
-	private PartAttachments() {
-	}
-
 	@Nullable
 	// 取得宿主已创建的部位附挂对象, 不触发创建.
 	public static PartAttachment get(LivingEntity host) {

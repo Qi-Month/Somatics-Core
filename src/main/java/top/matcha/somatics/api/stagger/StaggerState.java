@@ -1,6 +1,5 @@
 package top.matcha.somatics.api.stagger;
 
-import java.util.Objects;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
@@ -8,6 +7,8 @@ import lombok.experimental.Accessors;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import top.matcha.somatics.api.damage.ImpactLevel;
+
+import java.util.Objects;
 
 @Getter
 @Accessors(fluent = true)
@@ -53,8 +54,7 @@ public class StaggerState {
 	}
 
 	// 同级优先比较类型优先级, 再比较冲击等级; 返回正数表示 left 更优先.
-	public static int comparePriority(int leftTypePriority, ImpactLevel leftLevel,
-									  int rightTypePriority, ImpactLevel rightLevel) {
+	public static int comparePriority(int leftTypePriority, ImpactLevel leftLevel, int rightTypePriority, ImpactLevel rightLevel) {
 		Objects.requireNonNull(leftLevel, "leftLevel");
 		Objects.requireNonNull(rightLevel, "rightLevel");
 		int byType = Integer.compare(leftTypePriority, rightTypePriority);

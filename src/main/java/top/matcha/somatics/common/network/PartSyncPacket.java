@@ -1,7 +1,5 @@
 package top.matcha.somatics.common.network;
 
-import java.util.Objects;
-import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
@@ -9,8 +7,10 @@ import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 import top.matcha.somatics.client.ClientPartSync;
 
-public class PartSyncPacket {
+import java.util.Objects;
+import java.util.function.Supplier;
 
+public class PartSyncPacket {
 	private final int entityId;
 	private final CompoundTag state;
 
@@ -45,10 +45,10 @@ public class PartSyncPacket {
 		CompoundTag state = packet.state.copy();
 		context.enqueueWork(() -> {
 			DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> {
-			return () -> {
-			ClientPartSync.receive(entityId, state);
-		};
-		});
+				return () -> {
+					ClientPartSync.receive(entityId, state);
+				};
+			});
 		});
 	}
 }

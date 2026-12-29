@@ -1,22 +1,11 @@
 package top.matcha.somatics.common.stagger;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 import top.matcha.somatics.api.stagger.StaggerState;
 
+import java.util.*;
+
 public class StaggerClientCache {
-
 	private static final Map<Integer, List<StaggerState>> STATES = new HashMap<>();
-
-	private StaggerClientCache() {
-	}
 
 	// 用服务端完整快照替换指定客户端实体的硬直列表；空快照清除缓存.
 	public static synchronized void replace(int entityId, List<StaggerState> states) {
@@ -49,7 +38,7 @@ public class StaggerClientCache {
 
 	// 当前有缓存条目的客户端实体 id 集合.
 	public static synchronized Set<Integer> trackedEntityIds() {
-		return STATES.isEmpty() ? Set.of() : Collections.unmodifiableSet(Set.copyOf(STATES.keySet()));
+		return STATES.isEmpty() ? Set.of() : Set.copyOf(STATES.keySet());
 	}
 
 	// 清除指定客户端实体的硬直缓存.

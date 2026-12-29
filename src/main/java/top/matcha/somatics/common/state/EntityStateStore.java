@@ -1,13 +1,5 @@
 package top.matcha.somatics.common.state;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.OptionalInt;
-import java.util.UUID;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
@@ -15,8 +7,9 @@ import lombok.experimental.Accessors;
 import net.minecraft.resources.ResourceLocation;
 import top.matcha.somatics.api.state.EntityStateDefinition;
 
-public class EntityStateStore {
+import java.util.*;
 
+public class EntityStateStore {
 	public static final int PERMANENT = -1;
 
 	private final Map<UUID, LinkedHashMap<ResourceLocation, Entry>> targets = new LinkedHashMap<>();
@@ -72,7 +65,7 @@ public class EntityStateStore {
 	// 返回目标全部活跃状态的不可变有序快照.
 	public synchronized Map<ResourceLocation, Integer> snapshot(UUID targetId) {
 		Objects.requireNonNull(targetId, "targetId");
-		LinkedHashMap<ResourceLocation, Entry> entries = targets.get(targetId);
+		Map<ResourceLocation, Entry> entries = targets.get(targetId);
 		return entries == null ? Map.of() : snapshot(entries);
 	}
 
@@ -92,7 +85,7 @@ public class EntityStateStore {
 	public synchronized boolean remove(UUID targetId, ResourceLocation stateId) {
 		Objects.requireNonNull(targetId, "targetId");
 		Objects.requireNonNull(stateId, "stateId");
-		LinkedHashMap<ResourceLocation, Entry> entries = targets.get(targetId);
+		Map<ResourceLocation, Entry> entries = targets.get(targetId);
 		if (entries == null || entries.remove(stateId) == null) {
 			return false;
 		}
@@ -105,7 +98,7 @@ public class EntityStateStore {
 	// 静默移除目标全部状态.
 	public synchronized int clearTarget(UUID targetId) {
 		Objects.requireNonNull(targetId, "targetId");
-		LinkedHashMap<ResourceLocation, Entry> removed = targets.remove(targetId);
+		Map<ResourceLocation, Entry> removed = targets.remove(targetId);
 		return removed == null ? 0 : removed.size();
 	}
 
@@ -239,8 +232,8 @@ public class EntityStateStore {
 		return entries == null ? null : entries.get(stateId);
 	}
 
-	private Map<ResourceLocation, Integer> snapshot(LinkedHashMap<ResourceLocation, Entry> entries) {
-		LinkedHashMap<ResourceLocation, Integer> snapshot = new LinkedHashMap<>(entries.size());
+	private Map<ResourceLocation, Integer> snapshot(Map<ResourceLocation, Entry> entries) {
+		Map<ResourceLocation, Integer> snapshot = new LinkedHashMap<>(entries.size());
 		for (Map.Entry<ResourceLocation, Entry> entry : entries.entrySet()) {
 			snapshot.put(entry.getKey(), entry.getValue().remainingTicks);
 		}
