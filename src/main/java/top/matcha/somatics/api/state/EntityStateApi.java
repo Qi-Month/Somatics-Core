@@ -1,18 +1,15 @@
 package top.matcha.somatics.api.state;
 
-import java.util.Map;
-import java.util.Objects;
-import java.util.OptionalInt;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import top.matcha.somatics.common.state.EntityStateClientCache;
 import top.matcha.somatics.common.state.EntityStateRuntime;
 
+import java.util.Map;
+import java.util.Objects;
+import java.util.OptionalInt;
+
 public class EntityStateApi {
-
-	private EntityStateApi() {
-	}
-
 	// 为目标添加状态, 未显式给出时长时使用注册定义的默认时长.
 	public static boolean add(LivingEntity entity, ResourceLocation stateId) {
 		Objects.requireNonNull(entity, "entity");
@@ -83,9 +80,8 @@ public class EntityStateApi {
 	}
 
 	private static EntityStateDefinition requireRegistered(ResourceLocation stateId) {
-		return EntityStateRegistry.get(stateId).orElseThrow(
-				() -> {
-					return new IllegalArgumentException("Unregistered entity state id '" + stateId + "'");
-				});
+		return EntityStateRegistry.get(stateId).orElseThrow(() -> {
+			return new IllegalArgumentException("Unregistered entity state id '" + stateId + "'");
+		});
 	}
 }

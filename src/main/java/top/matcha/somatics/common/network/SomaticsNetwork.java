@@ -1,8 +1,5 @@
 package top.matcha.somatics.common.network;
 
-import java.util.List;
-import java.util.Map;
-import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,8 +10,11 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import top.matcha.somatics.SomaticsCore;
 import top.matcha.somatics.api.stagger.StaggerState;
 
-public class SomaticsNetwork {
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 
+public class SomaticsNetwork {
 	private static final String PROTOCOL_VERSION = "3";
 	private static final int PART_SYNC_FULL = 0;
 	private static final int ENTITY_STATE_SYNC_FULL = 1;

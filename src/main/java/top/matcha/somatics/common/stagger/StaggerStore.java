@@ -1,26 +1,23 @@
 package top.matcha.somatics.common.stagger;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import top.matcha.somatics.api.damage.ImpactLevel;
 import top.matcha.somatics.api.stagger.StaggerResolution;
 import top.matcha.somatics.api.stagger.StaggerState;
 
-public class StaggerStore {
+import java.util.*;
 
+public class StaggerStore {
 	private final Map<UUID, List<Entry>> targets = new LinkedHashMap<>();
 	private long sequenceCounter;
 
 	// 提交一个有效硬直结果；没有硬直时返回空.
-	public synchronized Optional<StaggerState> submit(UUID targetId, ResourceLocation sourceId,
-													   StaggerResolution resolution) {
+	public synchronized Optional<StaggerState> submit(
+			UUID targetId,
+			ResourceLocation sourceId,
+			StaggerResolution resolution
+	) {
 		Objects.requireNonNull(targetId, "targetId");
 		Objects.requireNonNull(sourceId, "sourceId");
 		Objects.requireNonNull(resolution, "resolution");
@@ -29,11 +26,7 @@ public class StaggerStore {
 		}
 		Entry candidate = new Entry(resolution.typeId(), resolution.typePriority(), resolution.level(),
 				resolution.finalTicks(), resolution.knockback(), sourceId, ++sequenceCounter);
-		List<Entry> entries = targets.get(targetId);
-		if (entries == null) {
-			entries = new ArrayList<>();
-			targets.put(targetId, entries);
-		}
+		List<Entry> entries = targets.computeIfAbsent(targetId, k -> new ArrayList<>());
 		entries.removeIf((entry) -> {
 			return entry.typeId.equals(candidate.typeId) && entry.sourceId.equals(candidate.sourceId);
 		});
@@ -158,7 +151,6 @@ public class StaggerStore {
 	}
 
 	private static class Entry {
-
 		private final ResourceLocation typeId;
 		private final int typePriority;
 		private final ImpactLevel level;
@@ -168,13 +160,20 @@ public class StaggerStore {
 		private final ResourceLocation sourceId;
 		private final long sequence;
 
-		private Entry(ResourceLocation typeId, int typePriority, ImpactLevel level,
-					  int totalTicks, Vec3 knockback, ResourceLocation sourceId, long sequence) {
+		private Entry(
+				ResourceLocation typeId,
+				int typePriority,
+				ImpactLevel level,
+				int totalTicks,
+				Vec3 knockback,
+				ResourceLocation sourceId,
+				long sequence
+		) {
 			this.typeId = typeId;
 			this.typePriority = typePriority;
 			this.level = level;
 			this.totalTicks = totalTicks;
-			this.remainingTicks = totalTicks;
+			remainingTicks = totalTicks;
 			this.knockback = knockback;
 			this.sourceId = sourceId;
 			this.sequence = sequence;

@@ -1,21 +1,14 @@
 package top.matcha.somatics.api.shield;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.OptionalDouble;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.MinecraftForge;
 import top.matcha.somatics.common.shield.ShieldRuntime;
 
+import java.util.*;
+
 public class DamageShieldApi {
-
-	private DamageShieldApi() {
-	}
-
 	// 为目标添加唯一的一层护盾；目标已有护盾时抛出 IllegalStateExcepti…
 	public static void addShield(LivingEntity target, ShieldSpec spec) {
 		requireServerTarget(target);
@@ -47,10 +40,7 @@ public class DamageShieldApi {
 	public static List<ShieldState> getShields(LivingEntity target) {
 		requireServerTarget(target);
 		Optional<ShieldState> state = ShieldRuntime.store().get(target.getUUID());
-		if (state.isEmpty()) {
-			return List.of();
-		}
-		return List.of(state.get());
+		return state.map(List::of).orElseGet(List::of);
 	}
 
 	// 查询目标是否持有护盾.
@@ -73,10 +63,9 @@ public class DamageShieldApi {
 			throw new IllegalArgumentException("partialTick must be finite, got " + partialTick);
 		}
 		Optional<ShieldState> state = ShieldRuntime.store().get(target.getUUID());
-		if (state.isEmpty() || !(state.get() instanceof DurabilityShieldState)) {
+		if (state.isEmpty() || !(state.get() instanceof DurabilityShieldState durability)) {
 			return List.of();
 		}
-		DurabilityShieldState durability = (DurabilityShieldState) state.get();
 		DurabilityShieldSpec spec = durability.spec();
 		AABB[] boxes = spec.positioner().resolve(target, partialTick);
 		if (boxes == null || boxes.length != spec.boxCount()) {
@@ -99,10 +88,9 @@ public class DamageShieldApi {
 	public static Optional<DurabilityHitResult> applyDurabilityDamage(LivingEntity target, double damage) {
 		requireServerTarget(target);
 		Optional<ShieldState> before = ShieldRuntime.store().get(target.getUUID());
-		if (before.isEmpty() || !(before.get() instanceof DurabilityShieldState)) {
+		if (before.isEmpty() || !(before.get() instanceof DurabilityShieldState durability)) {
 			return ShieldRuntime.store().damageDurability(target.getUUID(), damage);
 		}
-		DurabilityShieldState durability = (DurabilityShieldState) before.get();
 		double remainingBefore = durability.remainingDurability();
 		Optional<DurabilityHitResult> result = ShieldRuntime.store().damageDurability(target.getUUID(), damage);
 		if (result.isPresent()) {

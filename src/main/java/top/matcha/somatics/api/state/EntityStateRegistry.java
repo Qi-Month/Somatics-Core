@@ -1,21 +1,14 @@
 package top.matcha.somatics.api.state;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.resources.ResourceLocation;
 
-public class EntityStateRegistry {
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 
+public class EntityStateRegistry {
 	private static final Object LOCK = new Object();
 	private static final AtomicReference<Map<ResourceLocation, EntityStateDefinition>> REGISTRY =
 			new AtomicReference<>(Map.of());
-
-	private EntityStateRegistry() {
-	}
 
 	// 登记一个实体状态定义.
 	public static void register(ResourceLocation id, EntityStateDefinition definition) {

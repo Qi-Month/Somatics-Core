@@ -11,10 +11,6 @@ import top.matcha.somatics.SomaticsCore;
 
 @Mod.EventBusSubscriber(modid = SomaticsCore.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class PartEvents {
-
-	private PartEvents() {
-	}
-
 	@SubscribeEvent
 	// 玩家开始追踪宿主时发送一次完整状态快照.
 	public static void onStartTracking(PlayerEvent.StartTracking event) {

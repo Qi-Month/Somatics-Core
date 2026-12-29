@@ -1,9 +1,5 @@
 package top.matcha.somatics.client;
 
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,13 +12,14 @@ import top.matcha.somatics.SomaticsCore;
 import top.matcha.somatics.api.stagger.StaggerState;
 import top.matcha.somatics.common.stagger.StaggerClientCache;
 
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
 @Mod.EventBusSubscriber(modid = SomaticsCore.MODID, value = Dist.CLIENT)
 public class ClientStaggerSync {
-
 	private static final Map<Integer, List<StaggerState>> PENDING = new HashMap<>();
-
-	private ClientStaggerSync() {
-	}
 
 	// 网络包处理线程转主线程后调用：实体存在则立即覆盖, 否则暂存到客户端 tick 重试.
 	public static void receive(int entityId, List<StaggerState> states) {

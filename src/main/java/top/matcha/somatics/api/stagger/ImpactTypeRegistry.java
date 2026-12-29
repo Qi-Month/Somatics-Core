@@ -1,34 +1,21 @@
 package top.matcha.somatics.api.stagger;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.resources.ResourceLocation;
+import top.matcha.somatics.SomaticsCore;
 import top.matcha.somatics.api.modifier.ModifierKeys;
 
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
+
 public class ImpactTypeRegistry {
-
-	public static final ResourceLocation PHYSICAL = id("physical");
-
-	public static final ResourceLocation ROAR = id("roar");
-
-	public static final ResourceLocation WIND = id("wind");
-
-	public static final ResourceLocation TREMOR = id("tremor");
+	public static final ResourceLocation PHYSICAL = SomaticsCore.loadResource("physical");
+	public static final ResourceLocation ROAR = SomaticsCore.loadResource("roar");
+	public static final ResourceLocation WIND = SomaticsCore.loadResource("wind");
+	public static final ResourceLocation TREMOR = SomaticsCore.loadResource("tremor");
 
 	private static final Object LOCK = new Object();
 	private static final AtomicReference<Map<ResourceLocation, ImpactTypeDefinition>> REGISTRY =
 			new AtomicReference<>(builtins());
-
-	private ImpactTypeRegistry() {
-	}
-
-	private static ResourceLocation id(String path) {
-		return ResourceLocation.fromNamespaceAndPath("somatics_core", path);
-	}
 
 	private static Map<ResourceLocation, ImpactTypeDefinition> builtins() {
 		Map<ResourceLocation, ImpactTypeDefinition> map = new LinkedHashMap<>();

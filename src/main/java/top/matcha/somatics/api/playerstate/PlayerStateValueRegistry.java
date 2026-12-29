@@ -1,22 +1,14 @@
 package top.matcha.somatics.api.playerstate;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.resources.ResourceLocation;
-import org.jetbrains.annotations.Nullable;
+
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class PlayerStateValueRegistry {
-
 	private static final Object LOCK = new Object();
 	private static final AtomicReference<Map<ResourceLocation, PlayerStateValueDefinition>> REGISTRY =
 			new AtomicReference<>(Map.of());
-
-	private PlayerStateValueRegistry() {
-	}
 
 	// 登记一个玩家状态值定义.
 	public static void register(ResourceLocation id, PlayerStateValueDefinition definition) {

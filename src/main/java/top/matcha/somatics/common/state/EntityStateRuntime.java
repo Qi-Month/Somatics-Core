@@ -1,13 +1,5 @@
 package top.matcha.somatics.common.state;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.OptionalInt;
-import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
@@ -24,24 +16,18 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import top.matcha.somatics.SomaticsCore;
-import top.matcha.somatics.api.state.EntityStateEnteredEvent;
-import top.matcha.somatics.api.state.EntityStateExitedEvent;
-import top.matcha.somatics.api.state.EntityStateRegistry;
-import top.matcha.somatics.api.state.EntityStateTickEvent;
-import top.matcha.somatics.api.state.StateExitReason;
+import top.matcha.somatics.api.state.*;
 import top.matcha.somatics.common.network.SomaticsNetwork;
+
+import java.util.*;
 
 @Mod.EventBusSubscriber(modid = SomaticsCore.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class EntityStateRuntime {
-
 	public static final String PERSISTENT_KEY = "somatics_core:entity_states";
 
 	private static final EntityStateStore STORE = new EntityStateStore();
 	private static final Map<UUID, LivingEntity> TRACKED = new HashMap<>();
 	private static final Map<UUID, LivingEntity> TRANSITION_DIRTY = new LinkedHashMap<>();
-
-	private EntityStateRuntime() {
-	}
 
 	// 返回状态内存账本（服务端权威）.
 	public static EntityStateStore store() {
@@ -296,7 +282,7 @@ public class EntityStateRuntime {
 		Map<ResourceLocation, Integer> saved = persistent.contains(PERSISTENT_KEY, Tag.TAG_COMPOUND)
 				? EntityStateNbt.read(persistent.getCompound(PERSISTENT_KEY))
 				: Map.of();
-		LinkedHashMap<ResourceLocation, Integer> valid = new LinkedHashMap<>();
+		Map<ResourceLocation, Integer> valid = new LinkedHashMap<>();
 		for (Map.Entry<ResourceLocation, Integer> state : saved.entrySet()) {
 			if (EntityStateRegistry.isRegistered(state.getKey()) && !valid.containsKey(state.getKey())) {
 				valid.put(state.getKey(), state.getValue());

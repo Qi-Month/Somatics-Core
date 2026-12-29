@@ -1,9 +1,5 @@
 package top.matcha.somatics.common.network;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
@@ -14,8 +10,12 @@ import top.matcha.somatics.api.damage.ImpactLevel;
 import top.matcha.somatics.api.stagger.StaggerState;
 import top.matcha.somatics.client.ClientStaggerSync;
 
-public class StaggerSyncPacket {
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
 
+public class StaggerSyncPacket {
 	public static final int MAX_STATES = 256;
 
 	private final int entityId;
@@ -93,10 +93,10 @@ public class StaggerSyncPacket {
 		List<StaggerState> states = packet.states;
 		context.enqueueWork(() -> {
 			DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> {
-			return () -> {
-			ClientStaggerSync.receive(entityId, states);
-		};
-		});
+				return () -> {
+					ClientStaggerSync.receive(entityId, states);
+				};
+			});
 		});
 	}
 }

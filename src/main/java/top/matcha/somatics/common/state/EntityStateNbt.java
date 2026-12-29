@@ -1,24 +1,21 @@
 package top.matcha.somatics.common.state;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 
-public class EntityStateNbt {
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
 
+public class EntityStateNbt {
 	public static final int DATA_VERSION = 1;
 	private static final String KEY_VERSION = "version";
 	private static final String KEY_STATES = "states";
 	private static final String KEY_ID = "id";
 	private static final String KEY_REMAINING = "remainingTicks";
-
-	private EntityStateNbt() {
-	}
 
 	// 把有序状态表编码为 NBT.
 	public static CompoundTag write(Map<ResourceLocation, Integer> states) {
@@ -52,7 +49,7 @@ public class EntityStateNbt {
 		if (list.isEmpty()) {
 			return Map.of();
 		}
-		LinkedHashMap<ResourceLocation, Integer> states = new LinkedHashMap<>();
+		Map<ResourceLocation, Integer> states = new LinkedHashMap<>();
 		for (int index = 0; index < list.size(); index++) {
 			CompoundTag entry = list.getCompound(index);
 			if (!entry.contains(KEY_ID, Tag.TAG_STRING) || !entry.contains(KEY_REMAINING, Tag.TAG_INT)) {

@@ -9,7 +9,6 @@ import top.matcha.somatics.common.stagger.StaggerRuntime;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityStaggerMixin {
-
 	@Inject(method = "isImmobile", at = @At("HEAD"), cancellable = true)
 	private void somatics$isImmobile(CallbackInfoReturnable<Boolean> cir) {
 		if (StaggerRuntime.isImmobilized((LivingEntity) (Object) this)) {

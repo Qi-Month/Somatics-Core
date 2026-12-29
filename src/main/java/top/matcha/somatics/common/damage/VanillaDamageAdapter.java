@@ -1,12 +1,6 @@
 package top.matcha.somatics.common.damage;
 
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
@@ -21,13 +15,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import top.matcha.somatics.api.damage.AttackForm;
-import top.matcha.somatics.api.damage.DamageChannelEntry;
-import top.matcha.somatics.api.damage.DamageChannelRegistry;
-import top.matcha.somatics.api.damage.DamagePacket;
-import top.matcha.somatics.api.damage.DamageResolver;
-import top.matcha.somatics.api.damage.HitReceipt;
-import top.matcha.somatics.api.damage.ResolutionOutcome;
+import top.matcha.somatics.api.damage.*;
 import top.matcha.somatics.api.parts.BodyPartRegistry;
 import top.matcha.somatics.api.parts.HitzoneApi;
 import top.matcha.somatics.api.shield.DamageShieldApi;
@@ -38,27 +26,21 @@ import top.matcha.somatics.common.parts.PartAttachment;
 import top.matcha.somatics.common.parts.PartAttachments;
 import top.matcha.somatics.common.shield.ShieldRuntime;
 
-public class VanillaDamageAdapter {
+import java.util.*;
 
+public class VanillaDamageAdapter {
 	private static final Set<ResourceLocation> PROJECTILE_ATTACK_TRAITS = new LinkedHashSet<>();
 	private static final ResourceLocation VANILLA_IS_PROJECTILE = DamageTypeTags.IS_PROJECTILE.location();
 	private static final ResourceLocation VANILLA_IS_EXPLOSION = DamageTypeTags.IS_EXPLOSION.location();
-
-	private VanillaDamageAdapter() {
-	}
 
 	@Getter
 	@Accessors(fluent = true)
 	@EqualsAndHashCode
 	@ToString
+	@AllArgsConstructor
 	public static class DamageMapping {
 		private final ResourceLocation channelId;
 		private final ResourceLocation damageTypeTag;
-
-		public DamageMapping(ResourceLocation channelId, ResourceLocation damageTypeTag) {
-			this.channelId = channelId;
-			this.damageTypeTag = damageTypeTag;
-		}
 	}
 
 	// 注册原版投射物应携带的攻击特性 id（由 MotionValue 统一约定, 本库不…
@@ -85,7 +67,7 @@ public class VanillaDamageAdapter {
 
 	// 纯映射规则：优先在有效肉质表（或护盾肉质表）的键中按插入顺序寻找与来源标签一致的首个…
 	public static DamageMapping selectMapping(Set<ResourceLocation> sourceTags,
-											  @Nullable Map<ResourceLocation, Integer> hitzoneProfile) {
+	                                          @Nullable Map<ResourceLocation, Integer> hitzoneProfile) {
 		Objects.requireNonNull(sourceTags, "sourceTags");
 		if (hitzoneProfile != null) {
 			for (ResourceLocation key : hitzoneProfile.keySet()) {
@@ -118,7 +100,7 @@ public class VanillaDamageAdapter {
 
 	// 纯规则：原版来源的 AttackForm 分类.
 	public static AttackForm classifyAttackForm(Set<ResourceLocation> sourceTags, boolean directIsProjectile,
-												boolean attackerIsLiving) {
+	                                            boolean attackerIsLiving) {
 		Objects.requireNonNull(sourceTags, "sourceTags");
 		if (sourceTags.contains(VANILLA_IS_EXPLOSION)) {
 			return AttackForm.AREA;
@@ -134,7 +116,7 @@ public class VanillaDamageAdapter {
 
 	// 把原版 DamageSource 与伤害量转换为单通道伤害包, 使用命中部位的当前有…
 	public static DamagePacket fromVanillaSource(DamageSource source, float amount, LivingEntity target,
-												 @Nullable BodyPartEntity hitPart) {
+	                                             @Nullable BodyPartEntity hitPart) {
 		Objects.requireNonNull(target, "target");
 		Map<ResourceLocation, Integer> profile = null;
 		if (hitPart != null) {
@@ -146,7 +128,7 @@ public class VanillaDamageAdapter {
 
 	// 把原版 DamageSource 与伤害量转换为单通道伤害包.
 	public static DamagePacket fromVanillaSource(DamageSource source, float amount,
-												 @Nullable Map<ResourceLocation, Integer> hitzoneProfile) {
+	                                             @Nullable Map<ResourceLocation, Integer> hitzoneProfile) {
 		Objects.requireNonNull(source, "source");
 		Set<ResourceLocation> tags = sourceTags(source);
 		DamageMapping mapping = selectMapping(tags, hitzoneProfile);

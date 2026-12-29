@@ -14,8 +14,9 @@ public class EnderDragonTestRules {
 	private static final int FIREBALL_HARM_AMPLIFIER = 1;
 	private static final double FIREBALL_HARM_PROXIMITY = 0.5D;
 
-	// 禁止实例化末影龙规则查询
-	private EnderDragonTestRules() {
+	// 判断双翼是否已完全破坏
+	public static boolean areWingsBroken(EnderDragon dragon) {
+
 	}
 
 	// 判断双翼是否已完全破坏
@@ -23,7 +24,7 @@ public class EnderDragonTestRules {
 		return isPartBroken(dragon, EnderDragonTestParts.WING_LEFT);
 	}
 
-	// 判断头部是否已破坏过一次
+	// 判断头部是否已经两阶段破坏
 	public static boolean isHeadBrokenOnce(EnderDragon dragon) {
 		return PartQueryApi.getState(dragon, EnderDragonTestParts.HEAD).map(snapshot -> {
 			return snapshot.stageIndex() >= 1;

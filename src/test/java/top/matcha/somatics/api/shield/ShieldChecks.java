@@ -104,7 +104,7 @@ public class ShieldChecks {
 		c.check(ProjectileDisposition.KILL != null && ProjectileDisposition.DROP != null, "both projectile dispositions exist");
 
 		ImmunityShieldSpec immunity = new ImmunityShieldSpec(source("imm"), ShieldFilter.ALL, 20, ProjectileDisposition.KILL);
-		c.equal(ShieldType.IMMUNITY, immunity.type(), "immunity spec reports IMMUNITY type");
+		c.equal(ShieldType.IMMUNITY, immunity.getShieldType(), "immunity spec reports IMMUNITY type");
 		c.equal(source("imm"), immunity.sourceId(), "immunity spec keeps source id");
 		c.equal(ShieldFilter.ALL, immunity.filter(), "immunity spec keeps filter");
 		c.equal(20, immunity.durationTicks(), "immunity spec keeps duration");
@@ -121,7 +121,7 @@ public class ShieldChecks {
 		}, "immunity spec rejects null disposition");
 
 		DurabilityShieldSpec durability = durabilitySpec("dur", 5, 180.5D, 3);
-		c.equal(ShieldType.DURABILITY, durability.type(), "durability spec reports DURABILITY type");
+		c.equal(ShieldType.DURABILITY, durability.getShieldType(), "durability spec reports DURABILITY type");
 		c.equal(source("dur"), durability.sourceId(), "durability spec keeps source id");
 		c.equal(5, durability.durationTicks(), "durability spec keeps duration");
 		near(c, 180.5D, durability.maxDurability(), "durability spec keeps max durability");

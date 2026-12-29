@@ -1,18 +1,15 @@
 package top.matcha.somatics.api.stagger;
 
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import top.matcha.somatics.common.stagger.StaggerClientCache;
 import top.matcha.somatics.common.stagger.StaggerRuntime;
 
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 public class StaggerApi {
-
-	private StaggerApi() {
-	}
-
 	// 返回目标当前全部活跃硬直的不可变有序列表（最高优先级在前）.
 	public static List<StaggerState> getActive(LivingEntity entity) {
 		Objects.requireNonNull(entity, "entity");

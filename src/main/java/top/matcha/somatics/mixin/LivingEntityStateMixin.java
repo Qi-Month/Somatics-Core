@@ -10,7 +10,6 @@ import top.matcha.somatics.common.state.EntityStateRuntime;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityStateMixin {
-
 	@Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
 	private void somatics$readEntityStates(CompoundTag tag, CallbackInfo ci) {
 		EntityStateRuntime.onEntityLoadedFromNbt((LivingEntity) (Object) this);

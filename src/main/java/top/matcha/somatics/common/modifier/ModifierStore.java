@@ -1,12 +1,5 @@
 package top.matcha.somatics.common.modifier;
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
@@ -15,19 +8,16 @@ import net.minecraft.resources.ResourceLocation;
 import top.matcha.somatics.api.modifier.ModifierEntry;
 import top.matcha.somatics.api.modifier.ModifierOperation;
 
-public class ModifierStore {
+import java.util.*;
 
+public class ModifierStore {
 	private final Map<UUID, Map<RecordKey, Entry>> targets = new LinkedHashMap<>();
 
 	// 添加或覆盖一条修正器.
 	public synchronized boolean add(UUID targetId, ModifierEntry modifier) {
 		Objects.requireNonNull(targetId, "targetId");
 		Objects.requireNonNull(modifier, "modifier");
-		Map<RecordKey, Entry> entries = targets.get(targetId);
-		if (entries == null) {
-			entries = new LinkedHashMap<>();
-			targets.put(targetId, entries);
-		}
+		Map<RecordKey, Entry> entries = targets.computeIfAbsent(targetId, k -> new LinkedHashMap<>());
 		RecordKey recordKey = new RecordKey(modifier.key(), modifier.sourceId());
 		Entry existing = entries.get(recordKey);
 		if (existing != null) {
@@ -143,19 +133,19 @@ public class ModifierStore {
 		private int remainingTicks;
 
 		private Entry(ModifierEntry modifier) {
-			this.sourceId = modifier.sourceId();
-			this.key = modifier.key();
-			this.operation = modifier.operation();
-			this.value = modifier.value();
-			this.priority = modifier.priority();
-			this.remainingTicks = modifier.durationTicks();
+			sourceId = modifier.sourceId();
+			key = modifier.key();
+			operation = modifier.operation();
+			value = modifier.value();
+			priority = modifier.priority();
+			remainingTicks = modifier.durationTicks();
 		}
 
 		private void update(ModifierEntry modifier) {
-			this.operation = modifier.operation();
-			this.value = modifier.value();
-			this.priority = modifier.priority();
-			this.remainingTicks = modifier.durationTicks();
+			operation = modifier.operation();
+			value = modifier.value();
+			priority = modifier.priority();
+			remainingTicks = modifier.durationTicks();
 		}
 
 		private ModifierEntry snapshot() {

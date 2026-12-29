@@ -11,14 +11,10 @@ import top.matcha.somatics.api.damage.DamageEventPublisher;
 
 @Mod.EventBusSubscriber(modid = SomaticsCore.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class DamagePipelineRuntime {
-
 	private static final DamageDedupeTable DEDUPE_TABLE = new DamageDedupeTable();
 	private static final DamageEventPublisher PUBLISHER = (event) -> {
 		MinecraftForge.EVENT_BUS.post(event);
 	};
-
-	private DamagePipelineRuntime() {
-	}
 
 	// 返回全局去重表.
 	public static DamageDedupeTable dedupeTable() {

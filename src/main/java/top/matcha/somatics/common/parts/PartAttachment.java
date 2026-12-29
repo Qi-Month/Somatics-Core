@@ -1,14 +1,5 @@
 package top.matcha.somatics.common.parts;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
@@ -24,22 +15,18 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.entity.PartEntity;
+import org.jetbrains.annotations.Nullable;
 import top.matcha.somatics.SomaticsCore;
 import top.matcha.somatics.api.damage.DamagePacket;
 import top.matcha.somatics.api.damage.DamageResolver;
 import top.matcha.somatics.api.damage.HitReceipt;
-import top.matcha.somatics.api.parts.BodyPartDefinition;
-import top.matcha.somatics.api.parts.BodyPartRegistry;
-import top.matcha.somatics.api.parts.BreakStage;
-import top.matcha.somatics.api.parts.PartBreakEvent;
-import top.matcha.somatics.api.parts.PartBrokenEvent;
-import top.matcha.somatics.api.parts.PartSnapshot;
+import top.matcha.somatics.api.parts.*;
 import top.matcha.somatics.common.damage.VanillaDamageAdapter;
 import top.matcha.somatics.common.network.SomaticsNetwork;
-import org.jetbrains.annotations.Nullable;
+
+import java.util.*;
 
 public class PartAttachment {
-
 	public static final String PERSISTENT_KEY = "somatics_core:body_parts";
 	private static final int DATA_VERSION = 1;
 
@@ -75,7 +62,7 @@ public class PartAttachment {
 
 		private Slot(BodyPartDefinition definition, BodyPartEntity[] boxes) {
 			this.definition = definition;
-			this.state = new PartState(definition);
+			state = new PartState(definition);
 			this.boxes = boxes;
 		}
 	}
@@ -92,8 +79,8 @@ public class PartAttachment {
 
 	private PartAttachment(LivingEntity host, Map<ResourceLocation, BodyPartDefinition> definitions) {
 		this.host = host;
-		this.slots = new Slot[definitions.size()];
-		this.slotsById = new LinkedHashMap<>();
+		slots = new Slot[definitions.size()];
+		slotsById = new LinkedHashMap<>();
 		List<PartEntity<?>> flat = new ArrayList<>();
 		int flatIndex = 0;
 		int slotIndex = 0;
@@ -107,8 +94,8 @@ public class PartAttachment {
 			slots[slotIndex++] = slot;
 			slotsById.put(definition.id(), slot);
 		}
-		this.allParts = flat.toArray(new PartEntity<?>[0]);
-		this.boxActive = new boolean[flatIndex];
+		allParts = flat.toArray(new PartEntity<?>[0]);
+		boxActive = new boolean[flatIndex];
 		if (!host.level().isClientSide) {
 			loadPersistent();
 		}
@@ -326,8 +313,8 @@ public class PartAttachment {
 		if (current == null || amount == 0.0F) {
 			return;
 		}
-		double target = (double) slot.state.durability() + (double) amount;
-		float repaired = target >= (double) current.durability() ? current.durability() : (float) target;
+		double target = slot.state.durability() + (double) amount;
+		float repaired = target >= current.durability() ? current.durability() : (float) target;
 		if (repaired == slot.state.durability()) {
 			return;
 		}
@@ -365,7 +352,7 @@ public class PartAttachment {
 	}
 
 	@Nullable
-	// 返回碰撞箱对应的部位状态；碰撞箱不属于本附挂对象时返回 null.
+		// 返回碰撞箱对应的部位状态；碰撞箱不属于本附挂对象时返回 null.
 	PartState stateForBox(BodyPartEntity box) {
 		if (box == null) {
 			return null;

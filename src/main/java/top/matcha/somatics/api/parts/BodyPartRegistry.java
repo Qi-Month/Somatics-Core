@@ -1,23 +1,17 @@
 package top.matcha.somatics.api.parts;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 
-public class BodyPartRegistry {
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 
+public class BodyPartRegistry {
 	private static final Object LOCK = new Object();
 	private static final AtomicReference<Map<EntityType<?>, Map<ResourceLocation, BodyPartDefinition>>> REGISTRY =
 			new AtomicReference<>(Map.of());
 
-	private BodyPartRegistry() {
-	}
 
 	// 为一个 EntityType 注册若干部位定义.
 	public static void register(EntityType<? extends LivingEntity> type, BodyPartDefinition... parts) {

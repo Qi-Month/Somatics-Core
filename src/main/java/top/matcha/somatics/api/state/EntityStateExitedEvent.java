@@ -1,14 +1,19 @@
 package top.matcha.somatics.api.state;
 
-import java.util.Objects;
+import lombok.Getter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.eventbus.api.Event;
 
-public class EntityStateExitedEvent extends Event {
+import java.util.Objects;
 
+@Getter
+public class EntityStateExitedEvent extends Event {
+	// 刚刚退出状态的目标实体.
 	private final LivingEntity entity;
+	// 刚刚退出的状态 id.
 	private final ResourceLocation stateId;
+	// 本次退出的原因.
 	private final StateExitReason reason;
 
 	public EntityStateExitedEvent(LivingEntity entity, ResourceLocation stateId, StateExitReason reason) {
@@ -17,18 +22,4 @@ public class EntityStateExitedEvent extends Event {
 		this.reason = Objects.requireNonNull(reason, "reason");
 	}
 
-	// 刚刚退出状态的目标实体.
-	public LivingEntity getEntity() {
-		return entity;
-	}
-
-	// 刚刚退出的状态 id.
-	public ResourceLocation getStateId() {
-		return stateId;
-	}
-
-	// 本次退出的原因.
-	public StateExitReason getReason() {
-		return reason;
-	}
 }

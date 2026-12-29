@@ -1,7 +1,5 @@
 package top.matcha.somatics.common.damage;
 
-import java.util.List;
-import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -10,32 +8,22 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.*;
 import top.matcha.somatics.api.damage.DamagePacket;
 import top.matcha.somatics.api.damage.DamageResolver;
 import top.matcha.somatics.api.damage.HitReceipt;
 import top.matcha.somatics.api.damage.ResolutionOutcome;
 import top.matcha.somatics.api.parts.BodyPartRegistry;
 import top.matcha.somatics.api.parts.HitzoneApi;
-import top.matcha.somatics.api.shield.DamageShieldApi;
-import top.matcha.somatics.api.shield.DurabilityShieldState;
-import top.matcha.somatics.api.shield.ImmunityShieldState;
-import top.matcha.somatics.api.shield.ProjectileDisposition;
-import top.matcha.somatics.api.shield.ShieldResolver;
-import top.matcha.somatics.api.shield.ShieldState;
+import top.matcha.somatics.api.shield.*;
 import top.matcha.somatics.common.parts.BodyPartEntity;
 import top.matcha.somatics.common.shield.ShieldRuntime;
 import top.matcha.somatics.mixin.AbstractArrowAccessor;
 
+import java.util.List;
+import java.util.Map;
+
 public class VanillaProjectileAdapter {
-
-	private VanillaProjectileAdapter() {
-	}
-
 	// 箭矢 tick 移动前检查耐久护盾碰撞箱（普通箭矢命中 AABB 即停在护盾上）.
 	public static boolean interceptArrowSweep(AbstractArrow arrow) {
 		if (!(arrow.level() instanceof ServerLevel level) || arrow.isRemoved() || arrow.isNoPhysics()) {
@@ -161,10 +149,10 @@ public class VanillaProjectileAdapter {
 	// 计算原版箭矢本次命中基础伤害（与 AbstractArrow.onHitEntity…
 	public static float arrowDamage(AbstractArrow arrow) {
 		float speed = (float) arrow.getDeltaMovement().length();
-		int damage = Mth.ceil(Mth.clamp((double) speed * arrow.getBaseDamage(), 0.0D, 2.147483647E9D));
+		int damage = Mth.ceil(Mth.clamp(speed * arrow.getBaseDamage(), 0.0D, 2.147483647E9D));
 		if (arrow.isCritArrow()) {
 			long bonus = arrow.level().getRandom().nextInt(damage / 2 + 2);
-			damage = (int) Math.min((long) damage + bonus, 2147483647L);
+			damage = (int) Math.min(damage + bonus, 2147483647L);
 		}
 		return damage;
 	}

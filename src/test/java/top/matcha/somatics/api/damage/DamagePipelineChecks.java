@@ -16,7 +16,6 @@ import top.matcha.somatics.api.CheckSupport;
 import top.matcha.somatics.api.modifier.ModifierEntry;
 import top.matcha.somatics.api.modifier.ModifierKeys;
 import top.matcha.somatics.api.modifier.ModifierOperation;
-import top.matcha.somatics.api.shield.DurabilityHitResult;
 import top.matcha.somatics.api.shield.DurabilityShieldSpec;
 import top.matcha.somatics.api.shield.DurabilityShieldState;
 import top.matcha.somatics.api.shield.ImmunityShieldSpec;
@@ -596,8 +595,8 @@ public class DamagePipelineChecks {
 				"broken event order");
 		ShieldBrokenEvent brokenEvent = brokenPub.last(ShieldBrokenEvent.class);
 		c.equal(brittleSpec, brokenEvent.getSpec(), "broken event spec");
-		near(c, 50.0D, brokenEvent.getHitResult().overkill(), "broken event overkill");
-		c.check(brokenEvent.getHitResult().broken(), "broken event result broken");
+		near(c, 50.0D, brokenEvent.getResult().overkill(), "broken event overkill");
+		c.check(brokenEvent.getResult().broken(), "broken event result broken");
 
 		DurabilityShieldSpec zeroSpec = durabilitySpec("zero", 1, 100.0D, hitzones(DamageChannelRegistry.SLASH, 0));
 		DurabilityShieldState zeroState = new DurabilityShieldState(zeroSpec, -1, 100.0D);
