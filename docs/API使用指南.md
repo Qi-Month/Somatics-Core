@@ -108,7 +108,7 @@ BodyPartRegistry.registerFromTemplate(EntityType.WITHER, TEMPLATE_ID,
 - 与模板同 `partId` 的子定义**整条替换**；新 `partId` 追加到末尾。
 - 未知模板抛 `IllegalArgumentException`；重复模板 id、重复覆盖 id、重复绑定已有部位的实体、模板内部重复部位 id 均抛 `IllegalStateException`。
 - `BodyPartRegistry.getTemplate/hasTemplate/getAllTemplates` 可查询模板；`get/getAll/hasParts/totalBoxCount` 查询绑定结果。返回集合均为不可变快照。
-- 本库自带末影龙测试内容就是模板用法的实例，见 `EnderDragonTestParts.register()`。
+- 本库只提供模板与绑定机制，不预注册任何模板、实体或示例测试内容；实际注册完全由使用方在模组初始化阶段完成。
 
 ### 3. 肉质只读查询
 
