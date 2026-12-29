@@ -26,7 +26,9 @@ public class StaggerStore {
 		}
 		Entry candidate = new Entry(resolution.typeId(), resolution.typePriority(), resolution.level(),
 				resolution.finalTicks(), resolution.knockback(), sourceId, ++sequenceCounter);
-		List<Entry> entries = targets.computeIfAbsent(targetId, k -> new ArrayList<>());
+		List<Entry> entries = targets.computeIfAbsent(targetId, (key) -> {
+			return new ArrayList<>();
+		});
 		entries.removeIf((entry) -> {
 			return entry.typeId.equals(candidate.typeId) && entry.sourceId.equals(candidate.sourceId);
 		});

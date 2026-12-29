@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 public class SomaticsNetwork {
-	private static final String PROTOCOL_VERSION = "5";
+	private static final String PROTOCOL_VERSION = "6";
 	private static final int PART_SYNC_FULL = 0;
 	private static final int ENTITY_STATE_SYNC_FULL = 1;
 	private static final int STAGGER_SYNC_FULL = 2;
@@ -24,6 +24,8 @@ public class SomaticsNetwork {
 	private static final int MODIFIER_SYNC_FULL = 4;
 	private static final int SHIELD_SYNC_FULL = 5;
 	private static final int COMBAT_PHASE_SYNC_FULL = 6;
+	private static final int PLAYER_STATE_VALUE_SYNC_FULL = 7;
+	private static final int AUTHORITATIVE_HIT_FEEDBACK = 8;
 	private static final ResourceLocation CHANNEL_NAME = SomaticsCore.loadResource("main");
 
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -53,6 +55,11 @@ public class SomaticsNetwork {
 				ShieldSyncPacket::encode, ShieldSyncPacket::decode, ShieldSyncPacket::handle);
 		CHANNEL.registerMessage(COMBAT_PHASE_SYNC_FULL, CombatPhaseSyncPacket.class,
 				CombatPhaseSyncPacket::encode, CombatPhaseSyncPacket::decode, CombatPhaseSyncPacket::handle);
+		CHANNEL.registerMessage(PLAYER_STATE_VALUE_SYNC_FULL, PlayerStateValueSyncPacket.class,
+				PlayerStateValueSyncPacket::encode, PlayerStateValueSyncPacket::decode, PlayerStateValueSyncPacket::handle);
+		CHANNEL.registerMessage(AUTHORITATIVE_HIT_FEEDBACK, AuthoritativeHitFeedbackPacket.class,
+				AuthoritativeHitFeedbackPacket::encode, AuthoritativeHitFeedbackPacket::decode,
+				AuthoritativeHitFeedbackPacket::handle);
 	}
 
 	// 向追踪该宿主（含宿主自身若为玩家）的所有客户端发送完整部位状态快照.
@@ -151,5 +158,19 @@ public class SomaticsNetwork {
 		CHANNEL.send(PacketDistributor.PLAYER.with(() -> {
 			return player;
 		}), new CombatPhaseSyncPacket(host.getId(), phaseId));
+	}
+
+	// 向玩家自身发送玩家状态值完整快照.
+	public static void sendPlayerStateValueSnapshot(ServerPlayer player, CompoundTag data) {
+		CHANNEL.send(PacketDistributor.PLAYER.with(() -> {
+			return player;
+		}), new PlayerStateValueSyncPacket(player.getId(), data.copy()));
+	}
+
+	// 向发起攻击的玩家回传服务端权威命中反馈.
+	public static void sendAuthoritativeHitFeedback(ServerPlayer player, AuthoritativeHitFeedbackPacket packet) {
+		CHANNEL.send(PacketDistributor.PLAYER.with(() -> {
+			return player;
+		}), packet);
 	}
 }

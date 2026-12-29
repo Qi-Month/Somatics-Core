@@ -11,8 +11,6 @@ import top.matcha.somatics.SomaticsCore;
 import top.matcha.somatics.api.damage.DamageChannelRegistry;
 import top.matcha.somatics.api.parts.*;
 import top.matcha.somatics.common.parts.BodyPartEntity;
-import top.matcha.somatics.common.parts.PartAttachment;
-import top.matcha.somatics.common.parts.PartAttachments;
 
 import java.util.List;
 import java.util.Map;
@@ -20,6 +18,7 @@ import java.util.Set;
 
 public class EnderDragonTestParts {
 	public static final String PATH_PREFIX = "test/ender_dragon/";
+	public static final ResourceLocation TEMPLATE_ID = id("template");
 	public static final ResourceLocation HEAD = id("head");
 	public static final ResourceLocation NECK = id("neck");
 	public static final ResourceLocation BODY = id("body");
@@ -52,7 +51,7 @@ public class EnderDragonTestParts {
 		return SomaticsCore.loadResource(PATH_PREFIX + name);
 	}
 
-	// 注册末影龙八部位测试定义
+	// 登记末影龙八部位命名模板并绑定到原版末影龙
 	public static void register() {
 		int slashHead = 75;
 		int slashBody = 55;
@@ -60,7 +59,7 @@ public class EnderDragonTestParts {
 		int slashLeg = 25;
 		int slashWing = 35;
 		int slashTail = 20;
-		BodyPartRegistry.register(EntityType.ENDER_DRAGON,
+		BodyPartTemplate template = new BodyPartTemplate(TEMPLATE_ID,
 				new BodyPartDefinition(HEAD, hitzone(slashHead),
 						List.of(new BreakStage(HEAD_DURABILITY, BreakBehavior.BREAK),
 								new BreakStage(HEAD_DURABILITY, BreakBehavior.BREAK)),
@@ -82,6 +81,8 @@ public class EnderDragonTestParts {
 						1, subPartPositioner(6), Set.of()),
 				new BodyPartDefinition(TAIL, hitzone(slashTail), List.of(),
 						3, tailPositioner(), Set.of()));
+		BodyPartRegistry.registerTemplate(template);
+		BodyPartRegistry.registerFromTemplate(EntityType.ENDER_DRAGON, template.id());
 	}
 
 	// 构造单一斩击肉质表
@@ -210,13 +211,9 @@ public class EnderDragonTestParts {
 		return null;
 	}
 
-	// 按部位 id 和箱下标取碰撞箱
+	// 按部位 id 和箱下标经公开查询接口取碰撞箱
 	private static BodyPartEntity box(LivingEntity host, ResourceLocation partId, int boxIndex) {
-		PartAttachment attachment = PartAttachments.getOrCreate(host);
-		if (attachment == null) {
-			return null;
-		}
-		List<BodyPartEntity> boxes = attachment.partList(partId);
+		List<BodyPartEntity> boxes = PartQueryApi.getParts(host, partId);
 		if (boxIndex < 0 || boxIndex >= boxes.size()) {
 			return null;
 		}

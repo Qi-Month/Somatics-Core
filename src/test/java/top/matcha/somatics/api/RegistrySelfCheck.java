@@ -3,6 +3,7 @@ package top.matcha.somatics.api;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import top.matcha.somatics.api.counter.CombatCounterChecks;
+import top.matcha.somatics.api.damage.AuthoritativeHitFeedbackChecks;
 import top.matcha.somatics.api.damage.DamageCalculatorChecks;
 import top.matcha.somatics.api.damage.DamageChannelChecks;
 import top.matcha.somatics.api.damage.DamageFastPathChecks;
@@ -23,6 +24,7 @@ import top.matcha.somatics.common.counter.CombatCounterStoreChecks;
 import top.matcha.somatics.common.modifier.ModifierPersistenceChecks;
 import top.matcha.somatics.common.modifier.ModifierStoreChecks;
 import top.matcha.somatics.common.parts.PartStateChecks;
+import top.matcha.somatics.common.playerstate.PlayerStateValueStoreChecks;
 import top.matcha.somatics.common.shield.ShieldPersistenceChecks;
 import top.matcha.somatics.common.shield.ShieldStoreChecks;
 import top.matcha.somatics.common.stagger.StaggerStoreChecks;
@@ -44,6 +46,8 @@ public class RegistrySelfCheck {
 		int hitzoneChecks = HitzoneChecks.run();
 		int partChecks = BodyPartChecks.run();
 		int playerChecks = PlayerStateValueChecks.run();
+		int playerStateStoreChecks = PlayerStateValueStoreChecks.run();
+		int authoritativeHitChecks = AuthoritativeHitFeedbackChecks.run();
 		int stateChecks = PartStateChecks.run();
 		int modifierChecks = ModifierChecks.run();
 		int modifierStoreChecks = ModifierStoreChecks.run();
@@ -69,6 +73,8 @@ public class RegistrySelfCheck {
 		System.out.println("[registry-check] hitzones: " + hitzoneChecks + " checks passed");
 		System.out.println("[registry-check] body parts: " + partChecks + " checks passed");
 		System.out.println("[registry-check] player state values: " + playerChecks + " checks passed");
+		System.out.println("[registry-check] player state value store: " + playerStateStoreChecks + " checks passed");
+		System.out.println("[registry-check] authoritative hit feedback: " + authoritativeHitChecks + " checks passed");
 		System.out.println("[registry-check] part runtime state: " + stateChecks + " checks passed");
 		System.out.println("[registry-check] modifiers: " + modifierChecks + " checks passed");
 		System.out.println("[registry-check] modifier store: " + modifierStoreChecks + " checks passed");
@@ -91,7 +97,7 @@ public class RegistrySelfCheck {
 		System.out.println("[registry-check] modifier persistence: " + modifierPersistenceChecks + " checks passed");
 		System.out.println("[registry-check] shield persistence: " + shieldPersistenceChecks + " checks passed");
 		System.out.println("[registry-check] OK, total "
-				+ (damageChecks + hitzoneChecks + partChecks + playerChecks + stateChecks
+				+ (damageChecks + hitzoneChecks + partChecks + playerChecks + playerStateStoreChecks + authoritativeHitChecks + stateChecks
 				+ modifierChecks + modifierStoreChecks + calculatorChecks + shieldChecks
 				+ shieldDurabilityChecks + shieldStoreChecks + pipelineChecks + fastPathChecks + vanillaAdapterChecks
 				+ entityStateChecks + entityStateStoreChecks + staggerChecks + staggerStoreChecks

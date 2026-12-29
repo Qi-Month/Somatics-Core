@@ -44,6 +44,12 @@ public class ModifierKeys {
 		return ResourceLocation.fromNamespaceAndPath("somatics_core", "counter_resistance/" + counterId.getNamespace() + "/" + counterId.getPath());
 	}
 
+	// 返回某个玩家状态值有效上限的修正键.
+	public static ResourceLocation playerStateMaxKey(ResourceLocation valueId) {
+		Objects.requireNonNull(valueId, "valueId");
+		return ResourceLocation.fromNamespaceAndPath("somatics_core", "player_state_max/" + valueId.getNamespace() + "/" + valueId.getPath());
+	}
+
 	// 返回伤害通道类别对应的受伤修正种类键.
 	public static ResourceLocation kindKey(DamageChannelKind kind) {
 		Objects.requireNonNull(kind, "kind");

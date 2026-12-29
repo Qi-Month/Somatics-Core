@@ -29,6 +29,7 @@ public class BodyPartChecks {
 		definitionRules(c);
 		definitionCollectionRules(c);
 		registryRules(c);
+		templateRules(c);
 		return c.count();
 	}
 
@@ -359,5 +360,61 @@ public class BodyPartChecks {
 		int beforeEmptyCall = BodyPartRegistry.getAll(typeC).size();
 		BodyPartRegistry.register(typeC);
 		c.equal(beforeEmptyCall, BodyPartRegistry.getAll(typeC).size(), "empty registration must be a no-op");
+	}
+	private static void templateRules(CheckSupport c) {
+		EntityType<LivingEntity> typeD = nextEntityType();
+		EntityType<LivingEntity> typeE = nextEntityType();
+		ResourceLocation templateId = id("check_template/" + SEQUENCE.incrementAndGet());
+		ResourceLocation head = nextPartId();
+		ResourceLocation tail = nextPartId();
+		ResourceLocation extra = nextPartId();
+		BodyPartDefinition templateHead = simpleDefinition(head);
+		BodyPartDefinition templateTail = simpleDefinition(tail);
+		c.expectThrows(IllegalArgumentException.class, () -> {
+			new BodyPartTemplate(templateId);
+		}, "empty body part template must be rejected");
+		c.expectThrows(IllegalStateException.class, () -> {
+			new BodyPartTemplate(templateId, templateHead, templateHead);
+		}, "duplicate part id in template must be rejected");
+		c.expectThrows(NullPointerException.class, () -> {
+			new BodyPartTemplate(null, templateHead);
+		}, "null template id must be rejected");
+		BodyPartRegistry.registerTemplate(templateId, templateHead, templateTail);
+		c.check(BodyPartRegistry.hasTemplate(templateId), "registered template must be visible");
+		BodyPartTemplate template = BodyPartRegistry.getTemplate(templateId).orElseThrow();
+		c.equal(templateId, template.id(), "template id must be retained");
+		c.equal(List.of(head, tail), new ArrayList<>(template.parts().keySet()),
+				"template must keep part order");
+		c.expectThrows(UnsupportedOperationException.class, () -> {
+			template.parts().put(extra, simpleDefinition(extra));
+		}, "template parts must be unmodifiable");
+		c.expectThrows(IllegalStateException.class, () -> {
+			BodyPartRegistry.registerTemplate(templateId, templateHead);
+		}, "duplicate template id must be rejected");
+		c.expectThrows(IllegalArgumentException.class, () -> {
+			BodyPartRegistry.registerFromTemplate(typeD, id("missing_template/" + SEQUENCE.incrementAndGet()));
+		}, "unknown template must be rejected");
+		c.check(BodyPartRegistry.getAll(typeD).isEmpty(), "failed template binding must leave type empty");
+		BodyPartDefinition overrideHead = simpleDefinition(head);
+		BodyPartRegistry.registerFromTemplate(typeD, templateId, overrideHead);
+		c.equal(List.of(head, tail), new ArrayList<>(BodyPartRegistry.getAll(typeD).keySet()),
+				"template binding must keep template order");
+		c.check(BodyPartRegistry.get(typeD, head).orElseThrow() == overrideHead,
+				"same part id override must replace whole definition");
+		c.check(BodyPartRegistry.get(typeD, tail).orElseThrow() == templateTail,
+				"non-overridden part must come from template");
+		c.expectThrows(IllegalStateException.class, () -> {
+			BodyPartRegistry.registerFromTemplate(typeD, templateId);
+		}, "binding twice to one type must be rejected");
+		BodyPartDefinition extraPart = simpleDefinition(extra);
+		BodyPartRegistry.registerFromTemplate(typeE, templateId, extraPart);
+		c.equal(List.of(head, tail, extra), new ArrayList<>(BodyPartRegistry.getAll(typeE).keySet()),
+				"new override part must append after template parts");
+		c.check(BodyPartRegistry.get(typeE, head).orElseThrow() == templateHead,
+				"template binding may be reused by another type");
+		c.expectThrows(IllegalStateException.class, () -> {
+			BodyPartRegistry.registerFromTemplate(typeE, templateId, simpleDefinition(extra),
+					simpleDefinition(extra));
+		}, "duplicate override ids must be rejected");
 	}
 }

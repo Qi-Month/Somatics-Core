@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import top.matcha.somatics.common.counter.CombatCounterRuntime;
 import top.matcha.somatics.common.modifier.ModifierRuntime;
 import top.matcha.somatics.common.parts.CombatPhaseRuntime;
+import top.matcha.somatics.common.playerstate.PlayerStateValueRuntime;
 import top.matcha.somatics.common.shield.ShieldRuntime;
 
 @Mixin(LivingEntity.class)
@@ -18,6 +19,7 @@ public abstract class LivingEntityCounterMixin {
 		LivingEntity entity = (LivingEntity) (Object) this;
 		CombatCounterRuntime.onEntityLoadedFromNbt(entity);
 		ModifierRuntime.onEntityLoadedFromNbt(entity);
+		PlayerStateValueRuntime.onEntityLoadedFromNbt(entity);
 		ShieldRuntime.onEntityLoadedFromNbt(entity);
 		CombatPhaseRuntime.onEntityLoadedFromNbt(entity);
 	}

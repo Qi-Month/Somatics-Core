@@ -21,7 +21,7 @@ public class EnderDragonTestRules {
 
 	// 判断头部是否已经两阶段破坏
 	public static boolean isHeadBrokenOnce(EnderDragon dragon) {
-		return PartQueryApi.getState(dragon, EnderDragonTestParts.HEAD).map(snapshot -> {
+		return PartQueryApi.getState(dragon, EnderDragonTestParts.HEAD).map((snapshot) -> {
 			return snapshot.stageIndex() >= 1;
 		}).orElse(false);
 	}

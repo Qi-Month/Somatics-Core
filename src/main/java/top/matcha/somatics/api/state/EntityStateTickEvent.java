@@ -9,17 +9,8 @@ import java.util.Objects;
 
 @Getter
 public class EntityStateTickEvent extends Event {
-	/**
-	 * 当前处于该状态的实体.
-	 */
 	private final LivingEntity entity;
-	/**
-	 * 当前活跃状态 id.
-	 */
 	private final ResourceLocation stateId;
-	/**
-	 * 本次扣减前的剩余时长（-1 永久或非负 tick 数）; 监听者可通过状态 API
-	 */
 	private final int remainingTicks;
 
 	public EntityStateTickEvent(LivingEntity entity, ResourceLocation stateId, int remainingTicks) {
