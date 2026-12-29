@@ -21,8 +21,8 @@
 
 | 部位 id | 对应部位 | 碰撞箱 | 斩击肉质 | 破坏阶段 |
 | --- | --- | --- | --- | --- |
-| `somatics_core:test/ender_dragon/head` | 头部 | 1 箱，跟随原版 head AABB | 75 | `BREAK` 35 × 2 阶段（可破坏两次，第二阶段回满 35） |
-| `somatics_core:test/ender_dragon/neck` | 脖子 | 1 箱，2×2×2 测试箱，中心在头部中心沿飞行反方向退 3 格（避开原版脖子大箱包裹头部，见第八、九节） | 30 | 无（不可破坏） |
+| `somatics_core:test/ender_dragon/head` | 头部 | 1 箱，边长 1.5×1.5×1.5 的测试箱，中心为原版头部中心上移 0.5 格（见第十节） | 75 | `BREAK` 35 × 2 阶段（可破坏两次，第二阶段回满 35） |
+| `somatics_core:test/ender_dragon/neck` | 脖子 | 1 箱，2×2×2 测试箱，原中心抬高 1 格；与放大头部重合时沿较近水平轴自动让位（见第十节） | 30 | 无（不可破坏） |
 | `somatics_core:test/ender_dragon/body` | 身体（胸口） | 1 箱，跟随原版 body | 55 | `BREAK` 50 × 1 |
 | `somatics_core:test/ender_dragon/leg_left` | 左腿 | 1 箱，身体下方后侧近似 AABB（1.5×1.75×1.5） | 25 | 无（不可破坏） |
 | `somatics_core:test/ender_dragon/leg_right` | 右腿 | 1 箱，同上镜像 | 25 | 无（不可破坏） |
@@ -92,7 +92,7 @@
 - **修复**：仅调整测试部位的 `neckPositioner`：取头部包围盒中心沿飞行反方向退 2 格，生成边长 1 的正方体作为脖子测试箱。头箱半边 0.5、脖子箱半边 0.5、中心距离 2，任意朝向下至少一轴分离量 ≥ `2/√3 > 1.0`，头颈 AABB 永不重叠；头部继续使用原版 AABB，肉质、耐久、破坏阶段、播报均未改动。
 - **验证**（临时服务端探针，日志 `%TEMP%\somatics-hit-probe7.log`，源码已删除）：末影龙正常手动 tick 20 tick 后，从正前、斜上、斜下、左、右、正上、正下七个方向向头部中心发射与玩家近战相同的射线，全部命中 `BodyPartEntity(head)`；每次原始 8 点均扣 6 点生命（200→194），头部耐久 35→29。连续 12 次正面射线攻击：第 6 次后生命 164、头部进入第 2 阶段且触发 1 次 `PartBrokenEvent`；第 12 次后生命 128、头部 `stage=2`、`broken=true`、触发第 2 次 `PartBrokenEvent`。真实客户端近战准星/播报 UI 仍须重装新 jar 后确认。
 
-## 九、行为验证扩展：脖子 2×2、双翼破坏降速、头部完全破坏禁吐息（2026-12-29）
+## 九、行为验证扩展：脖子 2×2、双翼破坏降速、头部完全破坏禁吐息（2026-12-29，吐息规则见第十节更新）
 
 - **脖子碰撞箱**：测试用 `neck` 改为边长 2 的正方体（按原版宽×高 2×2 口径即 2×2×2 AABB）；中心随头部中心沿飞行反方向退 3 格。头箱半边 0.5 + 脖子箱半边 1.0 = 1.5，两中心距离 3 任意朝向下至少一轴分离量 ≥ `3/√3 ≈ 1.732 > 1.5`，因此不会再次出现脖子包住头部抢占命中的问题。
 - **双翼完全破坏后降低飞行速度**：规则查询在 `test.dragon.EnderDragonTestRules`：读取共享的左翼 `PartState`，`broken=true` 时 `flightThrustMultiplier` 返回常量 `WING_BROKEN_FLIGHT_THRUST_MULTIPLIER = 0.5F`。`EnderDragonTestMixin` 对原版 `aiStep` 中的 `moveRelative(0.06F × …, 相对输入)` 做 `@Redirect`，把推进量乘以该倍率；原版每 tick 的阻力、重力、转向、相位目标不变，实际表现为加速/巡航速度降低（当前测试倍率 0.5，即一半推进力，可按需调整该常量）。`apply`/修复恢复双翼后倍率自动恢复 1.0。
@@ -105,3 +105,15 @@
 - **测试 Mixin 配置**：`somatics_core.test.mixins.json` 新增 `AbstractDragonPhaseInstanceAccessMixin`、`DragonSittingFlamingPhaseTestMixin`、`DragonStrafePlayerPhaseTestMixin`；全部仍在 `top.matcha.somatics.test.mixin` 下。
 - **验证**（临时服务端探针，日志 `%TEMP%\somatics-dragon-tune-probe4.log`，源码与编译探针类均已删除）：**17 项通过 / 0 失败**。覆盖：脖子箱 `2.0×2.0×2.0`；多种偏航/俯仰旋转下头颈 AABB 均不相交；双翼未破坏倍率 1.0、破坏左翼后共享状态两翼均 broken、倍率 0.5；相同 `moveRelative` 输入下水平速度 `0.0599975 → 0.0299987` 恰为一半；正常头部时火球/龙息云可加入、吐息阶段正常停留；两次原始 50 点头部命中（各用新伤害源）后完全破坏，已存在火球与龙息云均 `isRemoved=true`；破坏期间新火球/龙息云加入返回 `false`；坐地吐息 tick 直接跳 `TAKEOFF`；恢复头部后新火球可再次加入、正常吐息 tick 保持 `SITTING_FLAMING`。
 - **构建**：临时探针删除前 `runGameTestServer` 已完整编译并运行 `BUILD SUCCESSFUL`；探针源码及编译产物从工作区移除后未再自动执行构建（遵循最新 AGENTS 由用户构建），请重新构建并替换 Prism 实例的 `somatics_core-1.0.0.jar` 后实机验证。
+
+## 十、头部/脖子碰撞箱与分阶段吐息规则调整（2026-12-29，当前生效）
+
+- **头部碰撞箱**：由跟随原版 1×1×1 改为 `headPositioner()` 自定义测试箱：边长 1.5（半边长 0.75），中心取原版 head AABB 中心上移 0.5 格，形成 1.5×1.5×1.5 的轴对齐立方体。肉质与 35×2 阶段耐久不变。
+- **脖子碰撞箱**：中心在原公式（原版头部中心沿飞行反方向退 3 格）基础上Y轴上移 1.0 格，仍为 2×2×2 测试箱。因放大后的头箱与上移后的脖子箱在部分斜向航迹下可能重叠，`separateNeckFromHead` 在检测到相交时把脖子沿 X/Z 中所需位移较小的轴推离头部至间隙 0.01 格；只调整脖子水平避让，不改变脖子抬高 1 格的 Y 坐标，也不改变头部位置。
+- **火球与龙息云分阶段**：
+  1. **头部一阶段破坏（`head` 第一次破坏、`stageIndex>=1`）**：末影龙仍正常发射 `DragonFireball`，命中仍执行原版爆炸流程（含爆炸音效/粒子事件），但不再生成其命中后产生的 `AreaEffectCloud`。新增测试 Mixin `DragonFireballTestMixin` 对 `DragonFireball.onHit` 中的 `Level.addFreshEntity(AreaEffectCloud)` 重定向：头部至少破坏一次时，不加入空中的龙息云，改为按该云半径、位置与 `Harm II`（amplifier 1，proximity 0.5）对范围内受药水影响的活体立即施加一次原版瞬时伤害，保留爆炸伤害；未破坏或仅其他部位破坏时保持原版行为。
+  2. **头部二阶段完全破坏（`head` 两次破坏、`broken=true`）**：除继承一阶段的火球“只炸不留云”外，另取消直接吐息：`DragonSittingFlamingPhaseTestMixin` 在服务端中止坐地吐息阶段并转 `TAKEOFF`、客户端停止吐息粒子；`EntityJoinLevelEvent` 拦截二阶段后任意归属该龙的新 `AreaEffectCloud`；`PartBrokenEvent` 清除二阶段瞬间已存在的全部该龙龙息云。
+  3. **既有与恢复**：一阶段破头瞬间只清除已有的火球源龙息云（`duration=600` 且粒子为 `DRAGON_BREATH`），已在场的直接吐息云保留，因为一阶段尚未禁用直接吐息；二阶段清除全部该龙龙息云。已飞出的火球不再被提前删除，仍会命中并造成爆炸瞬时伤害。`PartStateApi.restore` 恢复头部后按同级快照实时解除对应限制。
+- **环绕火球阶段不再被取消**：已删除 `DragonStrafePlayerPhaseTestMixin.java` 并从 `somatics_core.test.mixins.json` 移除；无论哪一阶段都允许原版 `DragonStrafePlayerPhase` 正常蓄力发射火球。配置新增 `DragonFireballTestMixin`。
+- **验证**：`gradlew --offline runData` 通过（`BUILD SUCCESSFUL in 40s`，DataGen `written: 0`，生成资源无变更）；以 200000 个随机朝向对当前几何公式做数值校验，头颈 AABB 相交 0 次，最小分离余量约为正 `0.0000125` 格。本次未运行 `runGameTestServer` 实机探针（遵循 AGENTS 仅执行 runData），火球命中实体、立即瞬时伤害数值与阶段切换的实机观感需进入游戏验证。
+

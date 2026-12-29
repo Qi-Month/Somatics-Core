@@ -21,7 +21,6 @@ import top.matcha.somatics.common.parts.PartAttachment;
 import top.matcha.somatics.common.parts.PartAttachments;
 
 public class EnderDragonTestParts {
-
 	public static final String PATH_PREFIX = "test/ender_dragon/";
 	public static final ResourceLocation HEAD = id("head");
 	public static final ResourceLocation NECK = id("neck");
@@ -34,22 +33,28 @@ public class EnderDragonTestParts {
 	public static final float HEAD_DURABILITY = 35.0F;
 	public static final float BODY_DURABILITY = 50.0F;
 	public static final float WING_DURABILITY = 30.0F;
+	private static final double HEAD_HALF_SIZE = 0.75D;
+	private static final double HEAD_UP_OFFSET = 0.5D;
 	private static final double NECK_HALF_SIZE = 1.0D;
 	private static final double NECK_BACK_OFFSET = 3.0D;
+	private static final double NECK_RAISE_OFFSET = 1.0D;
+	private static final double NECK_SEPARATION_MARGIN = 0.01D;
 	private static final double LEG_HALF_SIZE = 0.75D;
 	private static final double LEG_LATERAL_OFFSET = 1.4D;
 	private static final double LEG_BACK_OFFSET = -0.5D;
 	private static final double LEG_MIN_Y_OFFSET = -1.5D;
 	private static final double LEG_MAX_Y_OFFSET = 0.25D;
 
+	// 禁止实例化末影龙测试部位定义
 	private EnderDragonTestParts() {
 	}
 
+	// 生成末影龙测试部位 id
 	private static ResourceLocation id(String name) {
 		return ResourceLocation.fromNamespaceAndPath("somatics_core", PATH_PREFIX + name);
 	}
 
-	// 为原版末影龙注册测试部位；仅在模组构造阶段调用一次.
+	// 注册末影龙八部位测试定义
 	public static void register() {
 		int slashHead = 75;
 		int slashBody = 55;
@@ -61,9 +66,8 @@ public class EnderDragonTestParts {
 				new BodyPartDefinition(HEAD, hitzone(slashHead),
 						List.of(new BreakStage(HEAD_DURABILITY, BreakBehavior.BREAK),
 								new BreakStage(HEAD_DURABILITY, BreakBehavior.BREAK)),
-						1, subPartPositioner(0), Set.of()),
+						1, headPositioner(), Set.of()),
 				new BodyPartDefinition(NECK, hitzone(slashNeck), List.of(),
-						// 脖子碰撞箱：原版 3x3 脖子 AABB 会完整包住 1x1 头部 AABB, 导致…
 						1, neckPositioner(), Set.of()),
 				new BodyPartDefinition(BODY, hitzone(slashBody),
 						List.of(new BreakStage(BODY_DURABILITY, BreakBehavior.BREAK)),
@@ -82,10 +86,12 @@ public class EnderDragonTestParts {
 						3, tailPositioner(), Set.of()));
 	}
 
+	// 构造单一斩击肉质表
 	private static Map<ResourceLocation, Integer> hitzone(int slashPercent) {
 		return Map.of(DamageChannelRegistry.SLASH, slashPercent);
 	}
 
+	// 复用原版部件的当前包围盒
 	private static PartPositioner subPartPositioner(int subEntityIndex) {
 		return (host, partialTick) -> {
 			EnderDragon dragon = (EnderDragon) host;
@@ -93,25 +99,64 @@ public class EnderDragonTestParts {
 		};
 	}
 
+	// 构造放大并上移的头部碰撞箱
+	private static PartPositioner headPositioner() {
+		return (host, partialTick) -> {
+			EnderDragon dragon = (EnderDragon) host;
+			Vec3 center = dragon.getSubEntities()[0].getBoundingBox().getCenter()
+					.add(0.0D, HEAD_UP_OFFSET, 0.0D);
+			return new AABB[]{boxAtCenter(center, HEAD_HALF_SIZE)};
+		};
+	}
+
+	// 构造抬高后避开头部的脖子箱
 	private static PartPositioner neckPositioner() {
 		return (host, partialTick) -> {
 			EnderDragon dragon = (EnderDragon) host;
 			EnderDragonPart[] parts = dragon.getSubEntities();
-			AABB headBox = parts[0].getBoundingBox();
-			AABB neckBox = parts[1].getBoundingBox();
-			Vec3 direction = new Vec3(headBox.getCenter().x - neckBox.getCenter().x,
-					headBox.minY - neckBox.minY, headBox.getCenter().z - neckBox.getCenter().z);
+			AABB vanillaHeadBox = parts[0].getBoundingBox();
+			AABB vanillaNeckBox = parts[1].getBoundingBox();
+			Vec3 direction = new Vec3(vanillaHeadBox.getCenter().x - vanillaNeckBox.getCenter().x,
+					vanillaHeadBox.minY - vanillaNeckBox.minY,
+					vanillaHeadBox.getCenter().z - vanillaNeckBox.getCenter().z);
 			if (direction.lengthSqr() < 1.0E-6D) {
 				direction = new Vec3(0.0D, 0.0D, -1.0D);
 			} else {
 				direction = direction.normalize();
 			}
-			Vec3 center = headBox.getCenter().subtract(direction.scale(NECK_BACK_OFFSET));
-			return new AABB[]{new AABB(center.x - NECK_HALF_SIZE, center.y - NECK_HALF_SIZE, center.z - NECK_HALF_SIZE,
-					center.x + NECK_HALF_SIZE, center.y + NECK_HALF_SIZE, center.z + NECK_HALF_SIZE)};
+			Vec3 neckCenter = vanillaHeadBox.getCenter().subtract(direction.scale(NECK_BACK_OFFSET))
+					.add(0.0D, NECK_RAISE_OFFSET, 0.0D);
+			AABB headCollisionBox = boxAtCenter(vanillaHeadBox.getCenter().add(0.0D, HEAD_UP_OFFSET, 0.0D),
+					HEAD_HALF_SIZE);
+			AABB neckBox = boxAtCenter(neckCenter, NECK_HALF_SIZE);
+			neckCenter = separateNeckFromHead(neckCenter, headCollisionBox, neckBox);
+			return new AABB[]{boxAtCenter(neckCenter, NECK_HALF_SIZE)};
 		};
 	}
 
+	// 按中心与半边长构造立方体
+	private static AABB boxAtCenter(Vec3 center, double halfSize) {
+		return new AABB(center.x - halfSize, center.y - halfSize, center.z - halfSize,
+				center.x + halfSize, center.y + halfSize, center.z + halfSize);
+	}
+
+	// 沿较近水平轴移开重合的脖子箱
+	private static Vec3 separateNeckFromHead(Vec3 center, AABB headBox, AABB neckBox) {
+		if (!headBox.intersects(neckBox)) {
+			return center;
+		}
+		double requiredGap = HEAD_HALF_SIZE + NECK_HALF_SIZE + NECK_SEPARATION_MARGIN;
+		double gapX = requiredGap - Math.abs(neckBox.getCenter().x - headBox.getCenter().x);
+		double gapZ = requiredGap - Math.abs(neckBox.getCenter().z - headBox.getCenter().z);
+		if (gapX <= gapZ) {
+			double signX = neckBox.getCenter().x >= headBox.getCenter().x ? 1.0D : -1.0D;
+			return center.add(signX * gapX, 0.0D, 0.0D);
+		}
+		double signZ = neckBox.getCenter().z >= headBox.getCenter().z ? 1.0D : -1.0D;
+		return center.add(0.0D, 0.0D, signZ * gapZ);
+	}
+
+	// 复用原版三段尾巴碰撞箱
 	private static PartPositioner tailPositioner() {
 		return (host, partialTick) -> {
 			EnderDragon dragon = (EnderDragon) host;
@@ -120,6 +165,7 @@ public class EnderDragonTestParts {
 		};
 	}
 
+	// 按航向构建左右腿近似箱
 	private static PartPositioner legPositioner(int side) {
 		return (host, partialTick) -> {
 			EnderDragon dragon = (EnderDragon) host;
@@ -137,7 +183,7 @@ public class EnderDragonTestParts {
 		};
 	}
 
-	// 把原版自带的 EnderDragonPart 映射为本库登记的同名逻辑部位的碰撞箱实…
+	// 查找原版部件对应的本库碰撞箱
 	public static BodyPartEntity bodyPartFor(EnderDragon dragon, EnderDragonPart vanillaPart) {
 		EnderDragonPart[] parts = dragon.getSubEntities();
 		if (vanillaPart == parts[0]) {
@@ -167,6 +213,7 @@ public class EnderDragonTestParts {
 		return null;
 	}
 
+	// 按部位 id 和箱下标取碰撞箱
 	private static BodyPartEntity box(LivingEntity host, ResourceLocation partId, int boxIndex) {
 		PartAttachment attachment = PartAttachments.getOrCreate(host);
 		if (attachment == null) {

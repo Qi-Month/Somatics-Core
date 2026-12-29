@@ -12,19 +12,21 @@ import top.matcha.somatics.test.support.DragonPhaseDragonAccess;
 @Mixin(DragonSittingFlamingPhase.class)
 public abstract class DragonSittingFlamingPhaseTestMixin {
 
+	// 完全破头后中止坐地直接吐息阶段
 	@Inject(method = "doServerTick", at = @At("HEAD"), cancellable = true)
 	private void somatics$testStopFlameServerTick(CallbackInfo ci) {
 		DragonPhaseDragonAccess access = (DragonPhaseDragonAccess) (Object) this;
-		if (EnderDragonTestRules.isBreathDisabled(access.somatics$testGetDragon())) {
+		if (EnderDragonTestRules.shouldSuppressDirectBreathCloud(access.somatics$testGetDragon())) {
 			access.somatics$testGetDragon().getPhaseManager().setPhase(EnderDragonPhase.TAKEOFF);
 			ci.cancel();
 		}
 	}
 
+	// 完全破头后停止客户端直接吐息粒子
 	@Inject(method = "doClientTick", at = @At("HEAD"), cancellable = true)
 	private void somatics$testStopFlameClientTick(CallbackInfo ci) {
 		DragonPhaseDragonAccess access = (DragonPhaseDragonAccess) (Object) this;
-		if (EnderDragonTestRules.isBreathDisabled(access.somatics$testGetDragon())) {
+		if (EnderDragonTestRules.shouldSuppressDirectBreathCloud(access.somatics$testGetDragon())) {
 			ci.cancel();
 		}
 	}

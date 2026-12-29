@@ -6,8 +6,8 @@
 	"refmap": "somatics_core.refmap.json",
 	"mixins": [
 		"AbstractDragonPhaseInstanceAccessMixin",
+		"DragonFireballTestMixin",
 		"DragonSittingFlamingPhaseTestMixin",
-		"DragonStrafePlayerPhaseTestMixin",
 		"EnderDragonTestMixin",
 		"PartAttachmentSlotStateMixin",
 		"PartAttachmentWingShareMixin"
