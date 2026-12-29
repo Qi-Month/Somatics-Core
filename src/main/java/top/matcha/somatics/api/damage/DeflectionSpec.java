@@ -1,19 +1,25 @@
 package top.matcha.somatics.api.damage;
 
-/**
- * 攻击方提供的弹刀输入数据（保留的跨库输入契约）.
- *
- * <p>弹刀后的攻击方反震硬直、动作与斩味消耗属于攻击动作, 归 MotionValue; 本库只保留 DEFLECTION 阶段、
- * 回执标志与事件接口, 不实现 DeflectionRuleRegistry 或攻击侧硬直表.</p>
- *
- * @param sharpnessTier    斩味等级, 必须 >= 0
- * @param ignoreDeflection 是否无视弹刀（心眼等攻击侧修正）
- */
-public record DeflectionSpec(int sharpnessTier, boolean ignoreDeflection) {
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.ToString;
+import lombok.experimental.Accessors;
 
-    public DeflectionSpec {
-        if (sharpnessTier < 0) {
-            throw new IllegalArgumentException("Sharpness tier must be >= 0, got " + sharpnessTier);
-        }
-    }
+@Getter
+@Accessors(fluent = true)
+@EqualsAndHashCode
+@ToString
+public class DeflectionSpec {
+	private final int sharpnessTier;
+	private final boolean ignoreDeflection;
+
+	// 攻击方提供的弹刀输入数据（保留的跨库输入契约）.
+	public DeflectionSpec(int sharpnessTier, boolean ignoreDeflection) {
+		if (sharpnessTier < 0) {
+			throw new IllegalArgumentException("Sharpness tier must be >= 0, got " + sharpnessTier);
+		}
+
+		this.sharpnessTier = sharpnessTier;
+		this.ignoreDeflection = ignoreDeflection;
+	}
 }

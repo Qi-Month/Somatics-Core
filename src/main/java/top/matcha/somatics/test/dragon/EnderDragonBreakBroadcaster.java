@@ -13,15 +13,14 @@ import top.matcha.somatics.api.parts.PartBrokenEvent;
 
 @Mod.EventBusSubscriber(modid = SomaticsCore.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class EnderDragonBreakBroadcaster {
-	// 破坏播报半径（格）
-	public static final double BROADCAST_RADIUS = 64.0D;
+		public static final double BROADCAST_RADIUS = 64.0D;
 
 	// 禁止实例化破坏播报监听器
 	private EnderDragonBreakBroadcaster() {
 	}
 
+		@SubscribeEvent
 	// 向末影龙附近玩家播报部位破坏
-	@SubscribeEvent
 	public static void onPartBroken(PartBrokenEvent event) {
 		if (!(event.getHost() instanceof EnderDragon dragon)) {
 			return;
@@ -42,8 +41,8 @@ public class EnderDragonBreakBroadcaster {
 		}
 	}
 
-	// 生成本次破坏对应的播报文本
-	public static String messageFor(PartBrokenEvent event) {
+		// 生成本次破坏对应的播报文本
+		public static String messageFor(PartBrokenEvent event) {
 		ResourceLocation partId = event.getPart().getPartId();
 		if (EnderDragonTestParts.HEAD.equals(partId)) {
 			if (event.isFullyBroken()) {

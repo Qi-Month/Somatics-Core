@@ -19,8 +19,8 @@ public class EnderDragonAbilitySuppression {
 	private EnderDragonAbilitySuppression() {
 	}
 
+		@SubscribeEvent
 	// 拦截头部破坏期间生成的火球与龙息云
-	@SubscribeEvent
 	public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
 		if (event.getLevel().isClientSide()) {
 			return;
@@ -39,8 +39,8 @@ public class EnderDragonAbilitySuppression {
 		}
 	}
 
+		@SubscribeEvent
 	// 清除头部完全破坏时已存在的火球与龙息云
-	@SubscribeEvent
 	public static void onPartBroken(PartBrokenEvent event) {
 		if (!(event.getHost() instanceof EnderDragon dragon)) {
 			return;
@@ -60,8 +60,8 @@ public class EnderDragonAbilitySuppression {
 		}
 	}
 
-	// 判断实体是否为头部已毁且失去吐息能力的末影龙
-	private static boolean isSuppressedOwner(@Nullable Entity owner) {
+		// 判断实体是否为头部已毁且失去吐息能力的末影龙
+		private static boolean isSuppressedOwner(@Nullable Entity owner) {
 		return owner instanceof EnderDragon dragon && EnderDragonTestRules.isBreathDisabled(dragon);
 	}
 }

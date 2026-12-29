@@ -14,8 +14,8 @@ public class SomaticsTestDataGenerators {
 	private SomaticsTestDataGenerators() {
 	}
 
+		@SubscribeEvent
 	// 注册测试用斩击伤害类型标签
-	@SubscribeEvent
 	public static void gatherData(GatherDataEvent event) {
 		if (!event.includeServer()) {
 			return;

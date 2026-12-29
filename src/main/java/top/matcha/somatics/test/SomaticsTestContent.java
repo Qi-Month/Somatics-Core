@@ -9,8 +9,8 @@ public class SomaticsTestContent {
 	private SomaticsTestContent() {
 	}
 
-	// 在模组构造阶段登记全部测试内容
-	public static synchronized void register() {
+		// 在模组构造阶段登记全部测试内容
+		public static synchronized void register() {
 		if (registered) {
 			return;
 		}

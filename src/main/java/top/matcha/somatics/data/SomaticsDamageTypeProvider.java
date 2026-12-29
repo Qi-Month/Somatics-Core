@@ -12,17 +12,16 @@ import net.minecraftforge.common.data.DatapackBuiltinEntriesProvider;
 import top.matcha.somatics.SomaticsCore;
 import top.matcha.somatics.common.damage.SomaticsDamageTypes;
 
-/**
- * 生成本库数据包内建注册项：内部已结算伤害类型 somatics_core:settled_damage.
- */
-public final class SomaticsDamageTypeProvider extends DatapackBuiltinEntriesProvider {
+public class SomaticsDamageTypeProvider extends DatapackBuiltinEntriesProvider {
 
-    private static final String SETTLED_DAMAGE_MESSAGE_ID = SomaticsCore.MODID + ".settled_damage";
+	private static final String SETTLED_DAMAGE_MESSAGE_ID = SomaticsCore.MODID + ".settled_damage";
 
-    public SomaticsDamageTypeProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
-        super(output, lookupProvider, new RegistrySetBuilder().add(Registries.DAMAGE_TYPE,
-                context -> context.register(SomaticsDamageTypes.SETTLED_DAMAGE,
-                        new DamageType(SETTLED_DAMAGE_MESSAGE_ID, DamageScaling.NEVER, 0.0F))),
-                Set.of(SomaticsCore.MODID));
-    }
+	public SomaticsDamageTypeProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
+		super(output, lookupProvider, new RegistrySetBuilder().add(Registries.DAMAGE_TYPE,
+				(context) -> {
+					context.register(SomaticsDamageTypes.SETTLED_DAMAGE,
+							new DamageType(SETTLED_DAMAGE_MESSAGE_ID, DamageScaling.NEVER, 0.0F));
+				}),
+				Set.of(SomaticsCore.MODID));
+	}
 }

@@ -9,19 +9,14 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import top.matcha.somatics.SomaticsCore;
 
-/**
- * 挂载到 Forge 事件总线的部位运行期监听器.
- */
 @Mod.EventBusSubscriber(modid = SomaticsCore.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
-public final class PartEvents {
+public class PartEvents {
 
 	private PartEvents() {
 	}
 
-	/**
-	 * 玩家开始追踪宿主时发送一次完整状态快照.
-	 */
 	@SubscribeEvent
+	// 玩家开始追踪宿主时发送一次完整状态快照.
 	public static void onStartTracking(PlayerEvent.StartTracking event) {
 		if (!(event.getEntity() instanceof ServerPlayer player)) {
 			return;
@@ -36,10 +31,8 @@ public final class PartEvents {
 		}
 	}
 
-	/**
-	 * 服务端宿主死亡时清空部位数据并停用全部碰撞箱.
-	 */
 	@SubscribeEvent
+	// 服务端宿主死亡时清空部位数据并停用全部碰撞箱.
 	public static void onLivingDeath(LivingDeathEvent event) {
 		LivingEntity entity = event.getEntity();
 		if (entity.level().isClientSide) {
