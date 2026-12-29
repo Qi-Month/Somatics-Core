@@ -16,7 +16,6 @@ public class ShieldBrokenEvent extends Event {
 	private final DurabilityShieldSpec spec;
 	@Getter
 	private final double remainingBefore;
-	@Getter
 	private final DurabilityHitResult result;
 
 	public ShieldBrokenEvent(
@@ -52,5 +51,9 @@ public class ShieldBrokenEvent extends Event {
 
 	public net.minecraft.resources.ResourceLocation getSourceId() {
 		return spec.sourceId();
+	}
+
+	public DurabilityHitResult getHitResult() {
+		return result;
 	}
 }

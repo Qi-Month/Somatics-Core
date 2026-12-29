@@ -595,8 +595,8 @@ public class DamagePipelineChecks {
 				"broken event order");
 		ShieldBrokenEvent brokenEvent = brokenPub.last(ShieldBrokenEvent.class);
 		c.equal(brittleSpec, brokenEvent.getSpec(), "broken event spec");
-		near(c, 50.0D, brokenEvent.getResult().overkill(), "broken event overkill");
-		c.check(brokenEvent.getResult().broken(), "broken event result broken");
+		near(c, 50.0D, brokenEvent.getHitResult().overkill(), "broken event overkill");
+		c.check(brokenEvent.getHitResult().broken(), "broken event result broken");
 
 		DurabilityShieldSpec zeroSpec = durabilitySpec("zero", 1, 100.0D, hitzones(DamageChannelRegistry.SLASH, 0));
 		DurabilityShieldState zeroState = new DurabilityShieldState(zeroSpec, -1, 100.0D);

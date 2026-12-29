@@ -16,11 +16,6 @@ public class EnderDragonTestRules {
 
 	// 判断双翼是否已完全破坏
 	public static boolean areWingsBroken(EnderDragon dragon) {
-
-	}
-
-	// 判断双翼是否已完全破坏
-	public static boolean areWingsBroken(EnderDragon dragon) {
 		return isPartBroken(dragon, EnderDragonTestParts.WING_LEFT);
 	}
 

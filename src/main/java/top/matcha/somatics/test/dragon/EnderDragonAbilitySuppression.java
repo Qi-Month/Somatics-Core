@@ -15,14 +15,8 @@ import top.matcha.somatics.api.parts.PartBrokenEvent;
 public class EnderDragonAbilitySuppression {
 	private static final int FIREBALL_CLOUD_DURATION = 600;
 
-	// 禁止实例化能力压制监听器
-	private EnderDragonAbilitySuppression() {
-	}
-
-	// 按头部破坏阶段拦截龙息云生成
-	@SubscribeEvent
-	@SubscribeEvent
 	// 拦截头部破坏期间生成的火球与龙息云
+	@SubscribeEvent
 	public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
 		if (event.getLevel().isClientSide()) {
 			return;
@@ -43,8 +37,8 @@ public class EnderDragonAbilitySuppression {
 		}
 	}
 
-	@SubscribeEvent
 	// 清除头部完全破坏时已存在的火球与龙息云
+	@SubscribeEvent
 	public static void onPartBroken(PartBrokenEvent event) {
 		if (!(event.getHost() instanceof EnderDragon dragon)) {
 			return;
@@ -70,10 +64,5 @@ public class EnderDragonAbilitySuppression {
 	private static boolean isFireballBreathCloud(AreaEffectCloud cloud) {
 		return cloud.getDuration() >= FIREBALL_CLOUD_DURATION
 				&& cloud.getParticle() == ParticleTypes.DRAGON_BREATH;
-	}
-
-	// 判断实体是否为头部已毁且失去吐息能力的末影龙
-	private static boolean isSuppressedOwner(@Nullable Entity owner) {
-		return owner instanceof EnderDragon dragon && EnderDragonTestRules.isBreathDisabled(dragon);
 	}
 }
