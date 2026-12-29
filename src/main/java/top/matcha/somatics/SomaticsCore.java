@@ -8,6 +8,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import top.matcha.somatics.common.attributes.SomaticsAttributes;
 import top.matcha.somatics.common.network.SomaticsNetwork;
+import top.matcha.somatics.common.parts.PartEvents;
+import top.matcha.somatics.test.SomaticsTestContent;
 
 @Mod(SomaticsCore.MODID)
 public class SomaticsCore {
@@ -19,6 +21,7 @@ public class SomaticsCore {
 		IEventBus bus = context.getModEventBus();
 		SomaticsNetwork.register();
 		SomaticsAttributes.register(bus);
+		SomaticsTestContent.register();
 	}
 
 	public static ResourceLocation loadResource(String path) {

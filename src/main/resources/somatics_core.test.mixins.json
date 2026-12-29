@@ -1,0 +1,23 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "top.matcha.somatics.test.mixin",
+	"compatibilityLevel": "JAVA_17",
+	"refmap": "somatics_core.refmap.json",
+	"mixins": [
+		"AbstractDragonPhaseInstanceAccessMixin",
+		"DragonSittingFlamingPhaseTestMixin",
+		"DragonStrafePlayerPhaseTestMixin",
+		"EnderDragonTestMixin",
+		"PartAttachmentSlotStateMixin",
+		"PartAttachmentWingShareMixin"
+	],
+	"client": [
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

@@ -161,9 +161,7 @@ public class BodyPartEntity extends PartEntity<LivingEntity> {
      * 写入本 tick 生效的包围盒并同步位置/尺寸.
      */
     void applyBox(AABB box) {
-        this.xo = this.getX();
-        this.yo = this.getY();
-        this.zo = this.getZ();
+        this.capturePreviousPosition();
         float width = (float) (box.maxX - box.minX);
         float height = (float) (box.maxY - box.minY);
         this.size = EntityDimensions.fixed(width, height);
@@ -177,15 +175,28 @@ public class BodyPartEntity extends PartEntity<LivingEntity> {
      * 收缩为零尺寸并把碰撞箱停在宿主当前位置; 失活后由运行期保证不再重复调用刷新.
      */
     void applyInactiveBox() {
-        this.xo = this.getX();
-        this.yo = this.getY();
-        this.zo = this.getZ();
+        this.capturePreviousPosition();
         this.size = EntityDimensions.fixed(0.0F, 0.0F);
         double x = getParent().getX();
         double y = getParent().getY();
         double z = getParent().getZ();
         this.setPos(x, y, z);
         this.setBoundingBox(new AABB(x, y, z, x, y, z));
+    }
+
+    /**
+     * 同时记录 vanilla 与 Forge 多部件渲染使用的两组旧位置；Forge F3+B 的 PartEntity 分支读取 xOld/yOld/zOld.
+     */
+    private void capturePreviousPosition() {
+        double previousX = this.getX();
+        double previousY = this.getY();
+        double previousZ = this.getZ();
+        this.xo = previousX;
+        this.yo = previousY;
+        this.zo = previousZ;
+        this.xOld = previousX;
+        this.yOld = previousY;
+        this.zOld = previousZ;
     }
 
     private PartState state() {
